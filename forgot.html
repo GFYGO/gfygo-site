@@ -45,7 +45,7 @@
             <!-- 第一步：填邮箱 + 人机验证 -->
             <section class="auth-step auth-step--active" id="forgotStepForm">
                 <h1 class="login-card__title">忘记密码</h1>
-                <p class="auth-lead">输入注册邮箱，我们会发送一封包含 6 位验证码与重置链接的邮件。</p>
+                <p class="auth-lead">输入注册邮箱，我们会发送一封包含验证码（8 位字母数字）与重置链接的邮件。</p>
 
                 <form id="forgotForm" novalidate>
                     <div class="form-group">
@@ -54,7 +54,7 @@
                     </div>
 
                     <div class="auth-hint">
-                        <p>💡 邮件里同时给出「6 位验证码」和「重置链接」，两种方式都可以重设密码。</p>
+                        <p>💡 邮件里同时给出「验证码」和「重置链接」，两种方式都可以重设密码。</p>
                     </div>
 
                     <!-- Turnstile 验证组件（重置邮件是外发动作，必须过人机验证） -->

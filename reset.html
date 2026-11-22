@@ -12,7 +12,7 @@
     <!--
       两种进入方式，都在 js/reset.js 里分派：
         /reset.html?token=<64 hex>  邮件里的链接 → GET /api/v1/auth/reset-token 校验后显示改密表单
-        /reset.html                 没有 token → 显示「邮箱 + 6 位验证码」表单
+        /reset.html                 没有 token → 显示「邮箱 + 8 位字母数字验证码」表单（B1-2）
       ⚠️ 本页全部走 /api/v1/auth/*（**公共接口，无 JWT**）—— 忘记密码的人必然未登录。
       ⚠️ 本页不需要 Turnstile：verify-reset-code / reset-password 都不校验人机验证。
     -->
@@ -50,12 +50,12 @@
                 <p class="auth-panel__text" id="resetLoadingText">正在校验重置链接…</p>
             </section>
 
-            <!-- 1. 没有 token：邮箱 + 6 位验证码
+            <!-- 1. 没有 token：邮箱 + 验证码（B1-2 后为 8 位字母数字；兼容窗口内旧邮件的 6 位数字码同样能输）
                  ⚠️ 默认就是激活态：脚本万一没跑起来，用户至少还能看到输码表单，
                  而不是一张空白卡片（带 ?token= 进来时脚本会立刻切到 loading 面板）。 -->
             <section class="auth-step auth-step--active" id="resetStepCode">
                 <h1 class="login-card__title">重置密码</h1>
-                <p class="auth-lead">请输入注册邮箱与邮件里的 6 位验证码。</p>
+                <p class="auth-lead">请输入注册邮箱与邮件里的验证码（8 位字母数字，不区分大小写）。</p>
 
                 <form id="resetCodeForm" novalidate>
                     <div class="form-group">
@@ -64,8 +64,8 @@
                     </div>
                     <div class="form-group">
                         <input type="text" id="resetCode" name="code" class="auth-code-input"
-                               placeholder="6 位验证码" aria-label="6 位验证码" inputmode="numeric" maxlength="6"
-                               autocomplete="one-time-code" required>
+                               placeholder="邮件里的验证码" aria-label="邮件里的验证码" inputmode="text" maxlength="16"
+                               autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
                     </div>
                     <div class="auth-hint">
                         <p>💡 验证码与重置链接都能在邮件里找到；本页也支持直接打开邮件里的链接。</p>
@@ -166,6 +166,6 @@
          （tools/test-permission-switch.mjs 会断言引用它的页面就是这一版） -->
     <script src="./js/avatar-menu.js?v=20261120a"></script>
     <script src="./js/index.js?v=20261120a"></script>
-    <script src="./js/reset.js?v=20261120a"></script>
+    <script src="./js/reset.js?v=20261122b"></script>
 </body>
 </html>

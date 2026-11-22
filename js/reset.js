@@ -9,7 +9,7 @@
  *
  * 两种进入方式：
  *   1. `/reset.html?token=<64 hex>`（邮件里的链接）→ 先校验 token，再显示改密表单；
- *   2. `/reset.html`（无 token）→ 显示「邮箱 + 6 位验证码」，换取 token 后**在本页原地**
+ *   2. `/reset.html`（无 token）→ 显示「邮箱 + 8 位字母数字验证码」（B1-2），换取 token 后**在本页原地**
  *      显示同一个改密表单（不跳转、不刷新、也不把 token 放进 URL）。
  *
  * ⚠️ token 只存在 JS 变量里（`resetToken`）。本页**不写** localStorage / sessionStorage：
@@ -141,7 +141,7 @@ async function loadResetTokenState(token) {
     enterResetPasswordStep(info.email);
 }
 
-/** 用邮件里的 6 位验证码换取重置 token（token 留在内存里，不进 URL） */
+/** 用邮件里的验证码（8 位字母数字；兼容旧 6 位纯数字）换取重置 token（token 留在内存里，不进 URL） */
 async function handleResetCodeSubmit(e) {
     e.preventDefault();
 
@@ -158,8 +158,9 @@ async function handleResetCodeSubmit(e) {
         Toast.show('请输入有效的邮箱地址');
         return;
     }
-    if (!/^\d{6}$/.test(code)) {
-        Toast.show('请输入 6 位数字验证码');
+    // B1-2：新码是 8 位字母数字（去易混字符表）；兼容窗口内旧邮件的 6 位纯数字仍放行。
+    if (!/^([2-9A-HJ-NP-Za-hj-np-z]{8}|\d{6})$/.test(code)) {
+        Toast.show('请输入邮件里的 8 位验证码（旧邮件的 6 位数字码同样有效）');
         return;
     }
 
@@ -258,11 +259,11 @@ function bindResetForms() {
     const pwdForm = document.getElementById('resetPasswordForm');
     if (pwdForm) pwdForm.addEventListener('submit', handleResetPasswordSubmit);
 
-    // 验证码框只允许数字（粘贴带空格时也顺手清掉）
+    // 验证码框允许字母数字（粘贴带空格时顺手清掉；B1-2 后上限 8 位）
     const codeEl = document.getElementById('resetCode');
     if (codeEl) {
         codeEl.addEventListener('input', function () {
-            codeEl.value = String(codeEl.value || '').replace(/\D/g, '').slice(0, 6);
+            codeEl.value = String(codeEl.value || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 8);
         });
     }
 }
