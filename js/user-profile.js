@@ -197,6 +197,48 @@
     if (profile) profile.hidden = false;
   }
 
+  // =========================================
+  // 2b. SEO（F2-5，2026-11-16 审查）：u.html 已撤销整页 noindex，
+  //     「抓回是空壳」的风险由下面两条在本文件内闭环。
+  // =========================================
+
+  /** 动态写/清 <meta name="robots">（无此 meta 时补一个） */
+  function setRobots(content) {
+    var el = document.querySelector('meta[name="robots"]');
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute('name', 'robots');
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  }
+
+  /**
+   * 拿到有效资料后：canonical 指向 ?u=<slug> 的可分享形式（id 入口与 slug 入口内容相同，
+   * 统一归到 slug，避免重复索引），并放行索引；slug 缺失时退回 ?id= 形式。
+   */
+  function setProfileCanonical(user) {
+    var slug = trimStr(user && user.slug);
+    var uid = trimStr(user && user.id);
+    var q = slug ? '?u=' + encodeURIComponent(slug)
+      : (uid ? '?id=' + encodeURIComponent(uid) : '');
+    var link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', window.location.origin + window.location.pathname + q);
+    // og:url / og:title 跟着真实资料走（分享卡片显示的是「这个人」，不是空壳模板值）
+    var setOg = function (prop, val) {
+      var m = document.querySelector('meta[property="' + prop + '"]');
+      if (m && val) m.setAttribute('content', val);
+    };
+    setOg('og:url', window.location.origin + window.location.pathname + q);
+    setOg('og:title', trimStr(user && (user.display_name || user.username)) ? trimStr(user.display_name || user.username) + ' 的主页 | GWL' : '');
+    setRobots('index,follow');
+  }
+
   /** 浏览器标签页标题：加载完成后补上这个人是谁 */
   function setDocumentTitle(name) {
     var n = trimStr(name);
@@ -297,7 +339,8 @@
     hasMore: false,     // 是否还有下一页
     loadingMore: false, // 「加载更多」请求进行中
     docsLoaded: false,  // 是否已经成功渲染过「公开文档」区（用于决定是否显示整页空态）
-    groups: []          // groups 清单（chip 渲染用）
+    groups: [],         // groups 清单（chip 渲染用）
+    slug: ''            // 本人主页的规范 slug（来自响应体，F2-5 canonical 用）
   };
 
   // =========================================
@@ -362,6 +405,8 @@
     }
 
     state.groups = Array.isArray(data && data.groups) ? data.groups : [];
+    state.slug = trimStr(user.slug);
+    setProfileCanonical(user);
     renderGroups();
   }
 
@@ -589,6 +634,7 @@
       // 需求 8：既没有 u 也没有 id（或 id 不是正整数）→ 缺参提示，不发任何请求
       showPageState(MSG_MISSING_PARAM, MSG_MISSING_PARAM_HINT, false);
       setDocumentTitle('');
+      setRobots('noindex');   // F2-5：缺参空壳页不进索引
       return Promise.resolve();
     }
 
@@ -612,6 +658,7 @@
           showPageState(MSG_LOAD_FAILED, res.msg || '', true);
         }
         setDocumentTitle('');
+        setRobots('noindex');   // F2-5：404 空壳 / 加载失败页不进索引
         return;
       }
       state.profile = res.data;
@@ -625,6 +672,9 @@
           showPageState(emptyEverythingText(), '', false);
           setDocumentTitle('');
         }
+      }).catch(function () {
+        // F2-5 兜底：文档区请求炸了但主页卡片已渲染 —— canonical/noindex 以主页卡为准，
+        // 这里只保证不留下未捕获拒绝。
       });
     });
   }

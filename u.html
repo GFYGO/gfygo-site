@@ -6,12 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="dns-prefetch" href="//back.gwl.net.cn">
   <meta name="description" content="GWL 用户公开主页：查看该用户公开分享的文档与加入的公开组。">
+  <!-- F2-5（2026-11-16 审查）：本页不再无条件 noindex——这是全站唯一有长尾搜索价值的公开页。
+       默认先 noindex，js/user-profile.js 取到有效资料后翻成 index,follow 并写 ?u=<slug> canonical；
+       缺参 / 404 / 加载失败的空壳形态保持 noindex，不会被抓进索引。 -->
   <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://gwl.net.cn/u.html">
+  <meta property="og:type" content="profile">
+  <meta property="og:site_name" content="GWL Works Lab">
+  <meta property="og:title" content="用户主页 | GWL">
+  <meta property="og:description" content="GWL 用户公开主页：查看该用户公开分享的文档与加入的公开组。">
+  <meta property="og:image" content="https://gwl.net.cn/favicon.png">
+  <meta name="twitter:card" content="summary_large_image">
   <title>用户主页 | GWL</title>
-  <link rel="stylesheet" href="./css/core.css?v=20261120a">
-  <link rel="stylesheet" href="./css/styles.css?v=20261120a">
-  <link rel="stylesheet" href="./css/components.css?v=20261120a">
-  <link rel="icon" href="./favicon.png?v=20261120a" type="image/png">
+  <link rel="stylesheet" href="./css/core.css?v=20261122a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261122a">
+  <link rel="stylesheet" href="./css/components.css?v=20261122a">
+  <link rel="icon" href="./favicon.png?v=20261122a" type="image/png">
   <style>
     /* =========================================
        u.html（公开用户主页 /「他人主页」）本页专属样式
@@ -438,13 +448,13 @@
   <button id="theme-selector" class="theme-switcher" aria-label="切换主题"></button>
 
   <!-- 脚本顺序固定：config → utils → sanitize → theme → toast → index → user-profile（契约 §7.2 / 设计 §4.3.4） -->
-  <script src="./js/config.js?v=20261120a"></script>
-  <script src="./js/utils.js?v=20261120a"></script>
-  <script src="./js/sanitize.js?v=20261120a"></script>
-  <script src="./js/theme.js?v=20261120a"></script>
-  <script src="./js/toast.js?v=20261120a"></script>
-  <script src="./js/avatar-menu.js?v=20261120a"></script>
-  <script src="./js/index.js?v=20261120a"></script>
-  <script src="./js/user-profile.js?v=20261120a"></script>
+  <script src="./js/config.js?v=20261122a"></script>
+  <script src="./js/utils.js?v=20261122a"></script>
+  <script src="./js/sanitize.js?v=20261122a"></script>
+  <script src="./js/theme.js?v=20261122a"></script>
+  <script src="./js/toast.js?v=20261122a"></script>
+  <script src="./js/avatar-menu.js?v=20261122a"></script>
+  <script src="./js/index.js?v=20261122a"></script>
+  <script src="./js/user-profile.js?v=20261122a"></script>
 </body>
 </html>

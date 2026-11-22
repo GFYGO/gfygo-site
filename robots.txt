@@ -1,0 +1,19 @@
+# GWL Works Lab — robots.txt（2026-11-22，审查报告 F1-1）
+# 公开可抓：首页 + 法务/关于 + 用户公开主页（u.html，实际索引资格由页内 JS 按资料有效性动态判定）
+# 应用页 / 原型目录一律 Disallow（纯 JS 空壳，被抓回只会产生软 404 信号）
+
+User-agent: *
+Disallow: /model/
+Disallow: /user/
+Disallow: /creator/
+Disallow: /org/
+Disallow: /skill/
+Disallow: /discover/
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /forgot.html
+Disallow: /reset.html
+Disallow: /create-tool.html
+Disallow: /document.html
+
+Sitemap: https://gwl.net.cn/sitemap.xml
