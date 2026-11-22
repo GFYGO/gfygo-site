@@ -45,8 +45,7 @@ jobs:
             --exclude '.user.ini' \
             --exclude 'debug.log' \
             --exclude 'scp-ai.txt' \
-            --exclude 'model/debug.html' \
-            --exclude 'model/favicon.ico' \
+            --exclude 'model/' \
             --exclude '.venv*' \
             --exclude 'node_modules/' \
             --exclude '*.pyc'
