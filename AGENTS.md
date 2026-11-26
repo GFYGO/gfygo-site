@@ -91,7 +91,7 @@ node tools/test-sanitize-tool.mjs     # 20 项：工具 HTML/CSS 净化策略
 node tools/test-avatar-menu.mjs       # 25 项：头像下拉面板（主站 + 仪表盘两个消费者 + 缺模块降级）
 node tools/test-home-page.mjs          # 52 项：首页四板块 / 5 张配图 / CTA / 响应式 / 缓存批次
 node tools/test-creator-page.mjs      # 113 项：创作者工作台（四面板 / org-func / 交流组下拉 / 草稿树 / 等级位上限）
-node tools/test-skill-word-drill.mjs  # 48 项：背单词技能包（片段契约 / CSP / 词库可解析 / 朗读循环 / ⭐ [7] Lv0 虚化契约）
+node tools/test-skill-word-drill.mjs  # 71 项：背单词技能包（片段契约 / CSP / 词库可解析 / 朗读循环 / ⭐ [7] Lv0 虚化契约 / ⭐ [8] 听写与拼写模式）
 node tools/test-login-gate.mjs        # ⭐ 48 项：Lv0 需登录区域虚化门（真跑 js/login-gate.js：遮罩 / 不自动跳登录 / 复原 / 两个接入点）
 ```
 
