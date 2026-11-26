@@ -62,6 +62,12 @@
    （动态页面脚本用 Blob 注入）。统一 CSP 时不要一刀切去掉 `blob:`。
 9. ⚠️ **`model/test.html` / `model/test.js` 仍会发布**（workflow 没有排除；`model/index.html` 有纯点击可达的入口）
    —— 不要把它们当作「已下线」或安全边界（后端鉴权仍完整）；结论出处：`file-wiki/09` §2/§5。
+10. ⭐ **Lv0「需登录区域」虚化门（2026-11-25）**：唯一实现是 `js/login-gate.js`
+    （`window.LoginGate = { isAnonymous, apply, release, gate, ungate, count }`，样式自带，宿主不必加 CSS）。
+    规则：需要登录、又不影响其余功能的区域 → HTML 标 `data-lv-login`（配 `-title/-text/-label/-register`），
+    宿主在注入内容后调 `LoginGate.apply(容器)`；**未登录绝不自动跳登录**（不要调 `AuthGuard.requireAuth()`，
+    也不要发会拿 401 的请求——`apiRequest` 收 401 会清 token 整页跳转）。接入点：`skill/skill.js`（技能广场）。
+    回归：`node tools/test-login-gate.mjs`（48 项）。口径见 `../doc/技能系统-开发文档.md` §4.7。
 
 ## 4. 常用验证命令（**在工作区根目录跑**；`tools/` 由根仓库（本地 git）版本化）
 
@@ -85,20 +91,22 @@ node tools/test-sanitize-tool.mjs     # 20 项：工具 HTML/CSS 净化策略
 node tools/test-avatar-menu.mjs       # 25 项：头像下拉面板（主站 + 仪表盘两个消费者 + 缺模块降级）
 node tools/test-home-page.mjs          # 52 项：首页四板块 / 5 张配图 / CTA / 响应式 / 缓存批次
 node tools/test-creator-page.mjs      # 113 项：创作者工作台（四面板 / org-func / 交流组下拉 / 草稿树 / 等级位上限）
+node tools/test-skill-word-drill.mjs  # 48 项：背单词技能包（片段契约 / CSP / 词库可解析 / 朗读循环 / ⭐ [7] Lv0 虚化契约）
+node tools/test-login-gate.mjs        # ⭐ 48 项：Lv0 需登录区域虚化门（真跑 js/login-gate.js：遮罩 / 不自动跳登录 / 复原 / 两个接入点）
 ```
 
 ⚠️ 本机**没有浏览器自动化**（沙箱起不了无头浏览器）——视觉类问题只能人工在浏览器验证；
-`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`，**18 套**全绿；2026-11-15 第二批新增 `test-avatar-menu` 25 项 / `test-creator-page` 113 项；2026-11-20 新增 `test-home-page` 52 项）。
+`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`，**20 套**全绿；2026-11-15 第二批新增 `test-avatar-menu` 25 项 / `test-creator-page` 113 项；2026-11-20 新增 `test-home-page` 52 项；⭐ 2026-11-25 新增 `test-login-gate` 48 项，并给 dom-stub 补了 `hasAttribute` / `removeAttribute` / `contains` / `getComputedStyle` / `location` 五个桩缺口）。
 
 ⭐ **缓存版本号统一用脚本维护**（2026-10-25 起）：`node tools/bump-versions.mjs --list` 看现状、
 `--verify` 查漂移、`20261101a --all` 一次全站统一、`<ver> js/modal.js` 只升某个文件。
-当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；`user/dashboard.menu.js` 的 `BUILD_VERSION` 必须同步），不再逐文件各自为政。
+当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；⭐ **2026-11-25 Lv0 虚化门批次 `20261125a`**：新增 `js/login-gate.js`（技能广场接入），`--all` 顺带收掉 `u.html` 停在 `20261122a` 造成的 11 处漂移（见 `../report/项目全面审查报告-20261116.md` NEW-2），`--verify` 回到 0 漂移；`user/dashboard.menu.js` 的 `BUILD_VERSION` 同步），不再逐文件各自为政。
 
 ## 5. 目录速览（细节按需查 `file-wiki` 对应篇）
 
 | 目录 | 一句话 | 导航篇 |
 |---|---|---|
-| 根 `*.html` + `js/` + ⭐ `images/home/` | 主站 11 页（含隐私政策 / 服务条款 / 关于我们）+ 20 个共享/页面脚本 + 首页 5 张真实截图（config / sanitize / theme / toast / modal / utils / turnstile-widget / ⭐ avatar-menu / ⭐ image-lightbox / index / login / register / forgot / reset / document / user-profile / create-tool / discover / discover-own-site / discover-tool） | `11`、`10` |
+| 根 `*.html` + `js/` + ⭐ `images/home/` | 主站 11 页（含隐私政策 / 服务条款 / 关于我们）+ 21 个共享/页面脚本 + 首页 5 张真实截图（config / sanitize / theme / toast / modal / ⭐ login-gate / utils / turnstile-widget / avatar-menu / image-lightbox / index / login / register / forgot / reset / document / user-profile / create-tool / discover / discover-own-site / discover-tool） | `11`、`10` |
 | `user/` | 仪表盘：`dashboard.html` + **15 个** `user/*.js`（14 个 `dashboard.*`，其中 `pdocs.editor` / `pdocs.bulk` 由 `dashboard.pdocs.js` 按视图动态 import + `permission-picker.js`）+ 6 个 CSS | `12` |
 | `org/` | 组织页：`index.html` / `org.css` / `org.js`（侧栏「我加入的组」标题旁有 ⭐ **「＋ 加入」** 卡片：public 自助加入 / 邀请码 / 单次链接 / 我的申请 / 我收到的邀请） | `13` ＋ `site-back/memory/05-permission.md` §5.6 |
 | `discover/` | 发现页 11 个普通静态页（2026-10-02 新增） | `11` §7 |

@@ -10,7 +10,9 @@
  *      未登录只能打开 anonymous_ok（Lv0）的技能，其余在**前端就先拦下**提示登录，
  *      避免打到后端拿 401 再被 AuthGuard 弹去登录页；
  *   4. 删除技能（DELETE /api/v0/skills/<tab_key>，仅超管）：两段确认，
- *      第二段决定 purge（是否连服务器文件一起删）。
+ *      第二段决定 purge（是否连服务器文件一起删）；
+ *   5. 技能内容注入后交给 LoginGate（js/login-gate.js）虚化其中的「需登录区域」——
+ *      Lv0 技能里那块需要登录、但不影响其余用的功能，就地虚化 + 登录按钮，不跳登录。
  *
  * 约束（与仪表盘一致）：
  *   * 普通脚本，不用 import/export；不用 eval / new Function；
@@ -54,6 +56,19 @@
         } catch (e) {
             return false;
         }
+    }
+
+    /**
+     * Lv0 虚化门：把技能内容里标了 `data-lv-login` 的区域按登录态对齐。
+     * 未登录 → 遮罩（模糊 + 登录按钮）；已登录 → 复原。**绝不主动跳登录**。
+     * 共享脚本缺失（老缓存 / 未加载）时静默跳过，不影响技能本身能用。
+     * @param {Element} scope 技能内容容器
+     * @param {boolean} [on] 传 false = 强行解除（收起使用区时用）
+     */
+    function gatePage(scope, on) {
+        if (!scope || typeof window.LoginGate === 'undefined') return;
+        if (on === false) window.LoginGate.release(scope);
+        else window.LoginGate.apply(scope);
     }
 
     // ============================================================
@@ -269,6 +284,9 @@
 
     function clearRunner() {
         var body = $('skillRunnerBody');
+        // 先解门再清内容：遮罩上的 focusin 监听器挂在技能自己的元素上，
+        // 顺手摘掉，别把带监听的节点留在内存里。
+        if (body) gatePage(body, false);
         if (body) body.innerHTML = '';
         if (state.styleEl && state.styleEl.parentNode) state.styleEl.parentNode.removeChild(state.styleEl);
         state.styleEl = null;
@@ -336,6 +354,9 @@
         var page = res.data;
 
         body.innerHTML = page.html || '<p class="skill-empty">这个技能没有内容。</p>';
+        // 标了 data-lv-login 的「需登录区域」先挡上，再执行页面脚本：
+        // 技能脚本自己也会读登录态（见各技能 site.js 的 anonymous 分支）。
+        gatePage(body);
 
         if (page.css) {
             var style = document.createElement('style');
@@ -345,6 +366,7 @@
             state.styleEl = style;
         }
         runPageScript(page.js, item.tab_key);
+        gatePage(body);   // 页面脚本可能又插了新的标记节点，补一次（apply 幂等）
 
         if (runner.scrollIntoView) runner.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
