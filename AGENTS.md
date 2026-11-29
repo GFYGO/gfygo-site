@@ -93,14 +93,15 @@ node tools/test-home-page.mjs          # 52 项：首页四板块 / 5 张配图 
 node tools/test-creator-page.mjs      # 113 项：创作者工作台（四面板 / org-func / 交流组下拉 / 草稿树 / 等级位上限）
 node tools/test-skill-word-drill.mjs  # 71 项：背单词技能包（片段契约 / CSP / 词库可解析 / 朗读循环 / ⭐ [7] Lv0 虚化契约 / ⭐ [8] 听写与拼写模式）
 node tools/test-login-gate.mjs        # ⭐ 48 项：Lv0 需登录区域虚化门（真跑 js/login-gate.js：遮罩 / 不自动跳登录 / 复原 / 两个接入点）
+node tools/test-skill-recite-text.mjs # ⭐ 117 项：背课文技能包（片段契约 / CSP / `.sr` 前缀 / 遮挡不折叠 / 三种背法 / 语音三条路 / ROUTES↔前端动作对齐 / 课文库格式）
 ```
 
 ⚠️ 本机**没有浏览器自动化**（沙箱起不了无头浏览器）——视觉类问题只能人工在浏览器验证；
-`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`，**20 套**全绿；2026-11-15 第二批新增 `test-avatar-menu` 25 项 / `test-creator-page` 113 项；2026-11-20 新增 `test-home-page` 52 项；⭐ 2026-11-25 新增 `test-login-gate` 48 项，并给 dom-stub 补了 `hasAttribute` / `removeAttribute` / `contains` / `getComputedStyle` / `location` 五个桩缺口）。
+`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`，**21 套**全绿（⭐ 2026-11-29 新增 `test-skill-recite-text` 117 项；同日 `test-dashboard-workspace` 加「📖 背诵进度」技能卡一组断言 → 80 项）；2026-11-15 第二批新增 `test-avatar-menu` 25 项 / `test-creator-page` 113 项；2026-11-20 新增 `test-home-page` 52 项；⭐ 2026-11-25 新增 `test-login-gate` 48 项，并给 dom-stub 补了 `hasAttribute` / `removeAttribute` / `contains` / `getComputedStyle` / `location` 五个桩缺口）。
 
 ⭐ **缓存版本号统一用脚本维护**（2026-10-25 起）：`node tools/bump-versions.mjs --list` 看现状、
 `--verify` 查漂移、`20261101a --all` 一次全站统一、`<ver> js/modal.js` 只升某个文件。
-当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；⭐ **2026-11-25 Lv0 虚化门批次 `20261125a`**：新增 `js/login-gate.js`（技能广场接入），`--all` 顺带收掉 `u.html` 停在 `20261122a` 造成的 11 处漂移（见 `../report/项目全面审查报告-20261116.md` NEW-2），`--verify` 回到 0 漂移；`user/dashboard.menu.js` 的 `BUILD_VERSION` 同步），不再逐文件各自为政。
+当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；⭐ **2026-11-25 Lv0 虚化门批次 `20261125a`**：新增 `js/login-gate.js`（技能广场接入），`--all` 顺带收掉 `u.html` 停在 `20261122a` 造成的 11 处漂移（见 `../report/项目全面审查报告-20261116.md` NEW-2），`--verify` 回到 0 漂移；`user/dashboard.menu.js` 的 `BUILD_VERSION` 同步），不再逐文件各自为政。⭐ **2026-11-29 批次号为 `20261129a`**（技能「背课文」落地：工作台新增「📖 背诵进度」技能卡 → `user/dashboard.workspace.js`；`tools/` 新增 `test-skill-recite-text.mjs` 117 项，`test-dashboard-workspace.mjs` 升到 80 项）。
 
 ## 5. 目录速览（细节按需查 `file-wiki` 对应篇）
 

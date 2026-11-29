@@ -8,8 +8,11 @@
  *   * 显示哪些卡片 / 顺序由**用户设置**决定，保存在
  *     `user_profiles.workspace_layout`（`PUT /api/v0/user/profile`），跨设备一致。
  *
- * 卡片内容尽量用已有接口（最近文档 / 未读通知 / 第三方工具 / 个人资料）；
+ * 卡片内容尽量用已有接口（最近文档 / 未读通知 / 第三方工具 / 个人资料 / 背课文统计）；
  * 单个卡片数据失败只影响它自己，不会让整个工作台空掉。
+ *
+ * ⭐ 2026-11-29 新增「📖 背诵进度」卡：这是**技能卡**，只在用户已获取技能「背课文」时
+ *   出现（没获取的人连设置区块里都看不到它，也不发那个注定 403 的请求）。
  */
 
 var WORKSPACE_WIDGETS = [
@@ -17,6 +20,9 @@ var WORKSPACE_WIDGETS = [
     { id: 'docs',          title: '📚 最近文档',   desc: '最近更新的 5 篇个人文档' },
     { id: 'notifications', title: '🔔 未读通知',   desc: '全局通知 + 个人站内信' },
     { id: 'checkin',       title: '📅 今日打卡',   desc: '本机打卡状态' },
+    // ⭐ 背课文（技能卡，2026-11-29）：可见性另由 reciteCardAvailable() 把关（要求已获取），
+    //   所以它不是「空占位卡」—— 没获取的人根本看不见这一张（P2-13 的教训）。
+    { id: 'recite',        title: '📖 背诵进度',   desc: '今日练习 / 已背课文 / 不熟句段' },
     { id: 'tools',         title: '🔧 常用工具',   desc: '后端清单里的第三方工具' },
     { id: 'discover',      title: '✨ 发现广场',   desc: '公开文档 / 组 / 组织 / 工具' },
     { id: 'profile',       title: '👤 我的资料',   desc: '昵称、公开主页与设置入口' }
@@ -31,7 +37,7 @@ var _wsState = {
     profile: null,
     layout: { order: WORKSPACE_WIDGETS.map(function (w) { return w.id; }), hidden: [] },
     draft: null,
-    data: { docs: null, unread: null, tools: null },
+    data: { docs: null, unread: null, tools: null, recite: null },
     loading: false
 };
 
@@ -74,7 +80,9 @@ function resolveLayout(raw) {
 
 function layoutVisibleIds() {
     return _wsState.layout.order.filter(function (id) {
-        return _wsState.layout.hidden.indexOf(id) === -1;
+        if (_wsState.layout.hidden.indexOf(id) !== -1) return false;
+        if (id === 'recite') return reciteCardAvailable();   // 技能卡：没获取就不显示
+        return true;
     });
 }
 
@@ -168,6 +176,43 @@ function profileCardInner() {
         + '<p><a href="?tab=settings">编辑资料 / 设置 →</a></p>';
 }
 
+/**
+ * 「背诵进度」卡要求**已获取**技能「背课文」。
+ *
+ * 判定不自己推断权限：`GET /api/v0/user/pages` 只追加**已获取**的技能，所以「在列表里」
+ * 就等于「已获取」。列表还没回来时按不可见处理 —— 宁可这一屏少一张卡，也不发一个
+ * 注定 403 的页面动作请求（技能页接口要求已获取）。
+ */
+function reciteCardAvailable() {
+    var menu = window.DashboardMenu;
+    if (!menu || typeof menu.getCurrentMenuData !== 'function'
+        || typeof menu.isTabAvailable !== 'function') return false;
+    if (!menu.getCurrentMenuData()) return false;
+    return menu.isTabAvailable('recite-text') === true;
+}
+
+function reciteCardInner() {
+    if (!reciteCardAvailable()) return '';
+    var s = _wsState.data.recite;
+    if (s === null) return '<p class="loading-text">加载中...</p>';
+    if (!s || s.error) {
+        return '<p>背诵进度暂时读不到（后端或网络问题）。</p>'
+            + '<p><a href="?tab=recite-text">先去背课文 →</a></p>';
+    }
+    var today = Number(s.today_practice) || 0;
+    var done = Number(s.texts_done) || 0;
+    var bad = Number(s.bad_segments) || 0;
+    var due = Number(s.due_segments) || 0;
+    var tone = bad > 0 ? 'workspace-status--warn' : 'workspace-status--ok';
+    return '<p><span class="workspace-big-number">' + today + '</span> 句今天练过</p>'
+        + '<p>已背熟 <b>' + done + '</b> 篇　不熟句段 <span class="workspace-status ' + tone + '">'
+        + bad + '</span></p>'
+        + '<p class="workspace-card__hint">'
+        + (due > 0 ? '有 ' + due + ' 句到复习时间了（在背课文页点「生成复习提醒」会写进通知）。'
+                   : '没有到复习时间的句段。') + '</p>'
+        + '<p><a href="?tab=recite-text">去背课文 →</a></p>';
+}
+
 function learningCardInner() {
     return '<p>学习记录功能即将上线。</p>'
         + '<p class="workspace-card__hint">当前先记录文档与打卡数据。</p>';
@@ -193,6 +238,7 @@ function renderWorkspace() {
         if (id === 'tools') return cardShell(id, toolsCardInner());
         if (id === 'discover') return cardShell(id, discoverCardInner());
         if (id === 'profile') return cardShell(id, profileCardInner());
+        if (id === 'recite') return cardShell(id, reciteCardInner());
         if (id === 'learning') return cardShell(id, learningCardInner());
         return '';
     }).join('');
@@ -264,6 +310,12 @@ async function loadWorkspaceData() {
                     ? d.data.tools : [];
             }));
         }
+        // 背课文卡：只在已获取技能后才拉（未获取时页面动作是 403，白跑一趟）
+        if (reciteCardAvailable() && _wsState.data.recite === null) {
+            tasks.push(wsApi('/api/v0/page/recite-text/stats').then(function (d) {
+                _wsState.data.recite = (d && d.code === 200 && d.data) ? d.data : { error: true };
+            }));
+        }
         await Promise.all(tasks);
         renderWorkspace();
     } finally {
@@ -297,6 +349,7 @@ function renderSettingsList() {
     box.innerHTML = draft.order.map(function (id, index) {
         var widget = widgetById(id);
         if (!widget) return '';
+        if (id === 'recite' && !reciteCardAvailable()) return '';   // 未获取的技能卡不进设置列表
         var enabled = draft.hidden.indexOf(id) === -1;
         return '<div class="workspace-setting-row" data-widget-row="' + wsEsc(id) + '">'
             + '<label class="workspace-setting-row__toggle">'
