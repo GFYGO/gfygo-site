@@ -24,6 +24,9 @@ let currentTab = 'email';
 //: tabName → controller（js/turnstile-widget.js 的 mount 返回值）
 const tabWidgets = {};
 let registerInitialized = false;
+/* ⭐ 2026-11-30：提交进行中的标志（与 js/login.js 的 loginSubmitting 同因）——
+   旧实现提交期间按钮没有任何忙碌态，慢网里连点会并发多次注册请求。 */
+let registerSubmitting = false;
 
 function onRegisterDomReady(fn) {
     if (document.readyState === 'loading') {
@@ -76,23 +79,44 @@ function resetCf() {
 }
 
 // ====== 表单校验 ======
-function validUsername(v) {
-    if (v.length < 3 || v.length > 20) { Toast.show('用户名长度3-20个字符'); return false; }
-    if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(v)) { Toast.show('用户名只能包含字母、数字、下划线和中文'); return false; }
+/* ⭐ 2026-11-30（UI / 交互一致性批次）：校验失败的统一出口 fieldFail()。
+ *
+ * 旧写法每条规则都是 Toast.show('…') + return false —— 只有右上角一句 3 秒就消失的话，
+ * **不说是哪个字段**。注册页一个表单有邮箱/用户名/密码/确认密码/同意条款 5 个输入，
+ * 「用户名长度3-20个字符」在说哪个框只能靠猜；Toast 还是覆盖层，手机上会压住上方字段。
+ * 现在三件事一起做：
+ *   ① Toast 保留（不动既有 200+ 处调用习惯，也不动 test-turnstile-auth 的断言）；
+ *   ② 错误钉在对应输入框下方（FieldFeedback.error → .field-error + aria-invalid，样式在 css/components.css）；
+ *   ③ 提交函数在校验结束后把焦点移到第一个出错字段。
+ * 传不到 input（DOM 桩 / 结构变动）就自动退回只发 Toast，绝不抛错。
+ */
+function fieldFail(input, msg) {
+    if (typeof Toast !== 'undefined') Toast.show(msg);
+    if (typeof FieldFeedback !== 'undefined' && input) FieldFeedback.error(input, msg);
+    return false;
+}
+function validUsername(v, input) {
+    if (v.length < 3 || v.length > 20) return fieldFail(input, '用户名长度3-20个字符');
+    if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(v)) return fieldFail(input, '用户名只能包含字母、数字、下划线和中文');
     return true;
 }
-function validPassword(p, cp) {
-    if (p !== cp) { Toast.show('两次输入的密码不一致'); return false; }
-    if (p.length < 6) { Toast.show('密码长度不能少于6位'); return false; }
+function validPassword(p, cp, input, cpInput) {
+    if (p !== cp) return fieldFail(cpInput || input, '两次输入的密码不一致');
+    if (p.length < 6) return fieldFail(input, '密码长度不能少于6位');
     return true;
 }
-function validEmail(v) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { Toast.show('请输入有效的邮箱地址'); return false; }
+function validEmail(v, input) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return fieldFail(input, '请输入有效的邮箱地址');
     return true;
 }
-function validPhone(v) {
-    if (!/^\+86[0-9]{11}$/.test(v)) { Toast.show('请输入有效的手机号（+86开头）'); return false; }
+function validPhone(v, input) {
+    if (!/^\+86[0-9]{11}$/.test(v)) return fieldFail(input, '请输入有效的手机号（+86开头）');
     return true;
+}
+
+/** 取表单里的控件；拿不到返回 null，由 fieldFail 自行降级。 */
+function fieldOf(formEl, name) {
+    return formEl && formEl.querySelector ? formEl.querySelector('[name="' + name + '"]') : null;
 }
 
 // ====== Tab 切换 ======
@@ -113,7 +137,16 @@ function switchTab(tab) {
 }
 
 // ====== 提交 ======
-async function submitRegister(path, payload, successMsg, redirectUrl) {
+/**
+ * ⭐ 2026-11-30：提交期间给按钮置忙（.is-busy + aria-busy + disabled）并用
+ * registerSubmitting 挡住重入；formEl 由三个 handle* 传进来（就是 e.target）。
+ */
+async function submitRegister(path, payload, successMsg, redirectUrl, formEl) {
+    if (registerSubmitting) return;
+    registerSubmitting = true;
+    const btn = formEl && formEl.querySelector ? formEl.querySelector('button[type="submit"]') : null;
+    const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+    if (fb) fb.setBusy(btn, true, '提交中…');
     try {
         const resp = await fetch(`${API_BASE_URL}/api/v0/auth/${path}`, {
             method: 'POST',
@@ -132,6 +165,10 @@ async function submitRegister(path, payload, successMsg, redirectUrl) {
     } catch {
         if (typeof Toast !== 'undefined') Toast.show('网络错误');
         resetCf();
+    } finally {
+        // 成功分支会在 1200ms 后整页跳走，这里复位只是防止跳转失败把按钮焊死
+        registerSubmitting = false;
+        if (fb) fb.setBusy(btn, false, '注册');
     }
 }
 
@@ -171,51 +208,71 @@ function checkCfOrReturn() {
     return cfToken;
 }
 
-async function handleEmail(e) {
-    e.preventDefault();
-    const fd = new FormData(e.target);
+/* ⭐ 2026-11-30：校验前清旧错、校验失败后把焦点移到第一个错处。
+   （FieldFeedback 在 js/toast.js 里；本页加载了它，但没有 js/utils.js。） */
+function resetFormErrors(form) {
+    if (typeof FieldFeedback !== 'undefined') FieldFeedback.clearForm(form);
+}
+function focusFirstError(form) {
+    if (typeof FieldFeedback !== 'undefined') FieldFeedback.focusFirstInvalid(form);
+}
+
+async function handleEmail(e) {    e.preventDefault();
+    const form = e.target;
+    resetFormErrors(form);
+    const fd = new FormData(form);
     const email = (fd.get('email') || '').toString().trim();
     const username = (fd.get('username') || '').toString().trim();
     const password = (fd.get('password') || '').toString();
     const cp = (fd.get('confirm_password') || '').toString();
-    if (!validEmail(email)) return;
-    if (!validUsername(username)) return;
-    if (!validPassword(password, cp)) return;
-    if (!fd.get('agree')) { Toast.show('请同意服务条款'); return; }
+    if (!validEmail(email, fieldOf(form, 'email'))) { focusFirstError(form); return; }
+    if (!validUsername(username, fieldOf(form, 'username'))) { focusFirstError(form); return; }
+    if (!validPassword(password, cp, fieldOf(form, 'password'), fieldOf(form, 'confirm_password'))) { focusFirstError(form); return; }
+    // 同意条款此前也是一句飘在右上角的话 —— 现在钉在勾选框旁边
+    if (!fd.get('agree')) { fieldFail(fieldOf(form, 'agree'), '请同意服务条款'); focusFirstError(form); return; }
     const cf = checkCfOrReturn();
     if (cf === null) return;
     await submitRegister('register/email',
         { email, username, password, cf_turnstile_token: cf },
-        '注册成功，请登录', './login.html');
+        '注册成功，请登录', './login.html', form);
 }
 
 async function handlePhone(e) {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const form = e.target;
+    resetFormErrors(form);
+    const fd = new FormData(form);
     const phone = (fd.get('phone') || '').toString().trim();
     const username = (fd.get('username') || '').toString().trim();
     const password = (fd.get('password') || '').toString();
     const cp = (fd.get('confirm_password') || '').toString();
-    if (!validPhone(phone)) return;
-    if (!validUsername(username)) return;
-    if (!validPassword(password, cp)) return;
-    if (!fd.get('agree')) { Toast.show('请同意服务条款'); return; }
+    if (!validPhone(phone, fieldOf(form, 'phone'))) { focusFirstError(form); return; }
+    if (!validUsername(username, fieldOf(form, 'username'))) { focusFirstError(form); return; }
+    if (!validPassword(password, cp, fieldOf(form, 'password'), fieldOf(form, 'confirm_password'))) { focusFirstError(form); return; }
+    if (!fd.get('agree')) { fieldFail(fieldOf(form, 'agree'), '请同意服务条款'); focusFirstError(form); return; }
     const cf = checkCfOrReturn();
     if (cf === null) return;
     await submitRegister('register/phone',
         { phone, username, password, cf_turnstile_token: cf },
-        '注册成功，请登录', './login.html');
+        '注册成功，请登录', './login.html', form);
 }
 
 async function handleTemp(e) {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    if (registerSubmitting) return;
+    const form = e.target;
+    resetFormErrors(form);
+    const fd = new FormData(form);
     const username = (fd.get('username') || '').toString().trim();
     const inviteCode = (fd.get('invite_code') || '').toString().trim();
-    if (!validUsername(username)) return;
-    if (!inviteCode) { Toast.show('请输入邀请码'); return; }
+    if (!validUsername(username, fieldOf(form, 'username'))) { focusFirstError(form); return; }
+    if (!inviteCode) { fieldFail(fieldOf(form, 'invite_code'), '请输入邀请码'); focusFirstError(form); return; }
     const cf = checkCfOrReturn();
     if (cf === null) return;
+    registerSubmitting = true;
+    const btn = form.querySelector ? form.querySelector('button[type="submit"]') : null;
+    const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+    if (fb) fb.setBusy(btn, true, '提交中…');
     try {
         const resp = await fetch(`${API_BASE_URL}/api/v0/auth/temp-access`, {
             method: 'POST',
@@ -228,11 +285,17 @@ async function handleTemp(e) {
             if (typeof Toast !== 'undefined') Toast.show('登录成功', 'success');
             setTimeout(() => window.location.href = './user/dashboard.html', 500);
         } else {
-            if (typeof Toast !== 'undefined') Toast.show(data?.msg || '临时访问失败');
+            const msg = data?.msg || '临时访问失败';
+            if (fb) fb.error(fieldOf(form, 'invite_code'), msg);
+            if (typeof Toast !== 'undefined') Toast.show(msg);
             resetCf();
         }
     } catch {
+        if (fb) fb.error(fieldOf(form, 'invite_code'), '网络错误，请检查网络后重试');
         if (typeof Toast !== 'undefined') Toast.show('网络错误');
         resetCf();
+    } finally {
+        registerSubmitting = false;
+        if (fb) fb.setBusy(btn, false, '进入');
     }
 }

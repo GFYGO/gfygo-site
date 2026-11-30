@@ -494,7 +494,8 @@
 .doc-revmodal {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  /* ⭐ 2026-11-30：改走 core.css 的层级刻度（口径见那里的 --z-* 注释） */
+  z-index: var(--z-page-modal, 1200);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -774,6 +775,34 @@
 .doc-item:hover { background: var(--color-bg-section-alt); }
 .doc-item.is-active { background: var(--color-primary); color: #fff; }
 .doc-item__icon { flex-shrink: 0; }
+/* ⭐ 2026-11-30（个人文档公开）：左栏条目上的「作者 / 文集」小字 */
+.doc-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.doc-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-item__by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--color-text-muted);
+}
+.doc-item__by-sep { opacity: 0.55; }
+.doc-item.is-active .doc-item__by { color: rgba(255, 255, 255, 0.85); }
+/* 主页卡片上的同一行信息（feature-tile 由 feature-grid.css 定义，这里只补新增的修饰行） */
+.feature-tile__by {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
 .doc-empty-tip {
   padding: 24px 8px;
   text-align: center;

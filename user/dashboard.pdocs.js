@@ -76,7 +76,7 @@ let pdocsEditorLoading = null;
 function ensurePdocsEditor() {
     if (pdocsEditorModule) return Promise.resolve(pdocsEditorModule);
     if (!pdocsEditorLoading) {
-        pdocsEditorLoading = import('./dashboard.pdocs.editor.js').then(
+        pdocsEditorLoading = import('./dashboard.pdocs.editor.js?v=20261130b').then(
             (m) => { pdocsEditorModule = m; return m; },
             (e) => { pdocsEditorLoading = null; throw e; }   // 失败可重试（下次点击再 import）
         );
@@ -100,7 +100,7 @@ let pdocsBulkLoading = null;
 function ensurePdocsBulk() {
     if (pdocsBulkModule) return Promise.resolve(pdocsBulkModule);
     if (!pdocsBulkLoading) {
-        pdocsBulkLoading = import('./dashboard.pdocs.bulk.js').then(
+        pdocsBulkLoading = import('./dashboard.pdocs.bulk.js?v=20261130b').then(
             (m) => { pdocsBulkModule = m; return m; },
             (e) => { pdocsBulkLoading = null; throw e; }
         );
@@ -500,6 +500,7 @@ function initPersonalDocs() {
     bind('pdocsBrowserExportBtn', () => {
         if (pdocsIsValidId(PDocsState.browserDocId)) exportPdocsDocMarkdown(PDocsState.browserDocId);
     });
+    bind('pdocsBrowserCopyLinkBtn', () => copyPdocsPublicLink(PDocsState.browserDocSlug));
     bind('pdocsExportFolderBtn', exportPdocsFolder);
     bind('pdocsBackBtn', () => showPdocsView('list'));
     bind('pdocsUpBtn', () => goUpOneLevel());
@@ -1330,6 +1331,7 @@ function renderExplorerGrid() {
                 <input type="checkbox" class="pdocs-explorer-item__check" data-action="select" data-id="${pdocsSafeValue(doc.id)}" ${PDocsState.selection.has(doc.id) ? 'checked' : ''} aria-label="选择这篇文档">
                 <div class="pdocs-explorer-item__icon" aria-hidden="true">${escapeHtml(doc.icon || '📄')}</div>
                 <button type="button" class="pdocs-explorer-item__name pdocs-explorer-item__open" title="浏览这篇文档">${escapeHtml(doc.title)}</button>
+                ${doc.visibility === 'public' ? '<span class="pdocs-badge pdocs-badge--public" title="已公开：其他人可在文档中心看到（文集名一并显示）">🌐 公开</span>' : ''}
                 <div class="pdocs-explorer-item__meta">${pdocsFmtTime(doc.updated_at)}</div>
                 <div class="pdocs-explorer-item__actions">
                     <select class="pdocs-explorer-move" data-action="move" data-id="${pdocsSafeValue(doc.id)}" title="移动到文件夹">
@@ -1339,6 +1341,8 @@ function renderExplorerGrid() {
                     </select>
                     <button class="pdocs-explorer-item__btn" data-action="browse" data-id="${pdocsSafeValue(doc.id)}" title="浏览">👁</button>
                     <button class="pdocs-explorer-item__btn" data-action="edit" data-id="${pdocsSafeValue(doc.id)}" title="编辑">✏️</button>
+                    <button class="pdocs-explorer-item__btn" data-action="${doc.visibility === 'public' ? 'unpublish' : 'publish'}" data-id="${pdocsSafeValue(doc.id)}" data-slug="${escapeHtml(doc.slug || '')}" data-folder="${escapeHtml(doc.folder_name || '')}" title="${doc.visibility === 'public' ? '取消公开（回到只有自己能看）' : '设为公开（其他人可在文档中心看到）'}">${doc.visibility === 'public' ? '🔒' : '🌐'}</button>
+                    ${doc.visibility === 'public' ? `<button class="pdocs-explorer-item__btn" data-action="copylink" data-id="${pdocsSafeValue(doc.id)}" data-slug="${escapeHtml(doc.slug || '')}" title="复制公开链接">🔗</button>` : ''}
                     <button class="pdocs-explorer-item__btn" data-action="delete" data-id="${pdocsSafeValue(doc.id)}" title="删除">🗑</button>
                 </div>
             </div>`);
@@ -1403,6 +1407,9 @@ function renderExplorerGrid() {
             }
             if (action === 'browse') openPdocsBrowser(id);
             else if (action === 'edit') openPdocsEditor(id);
+            else if (action === 'publish') setPersonalDocVisibility(id, 'public', btn.dataset.slug, btn.dataset.folder);
+            else if (action === 'unpublish') setPersonalDocVisibility(id, 'private', btn.dataset.slug);
+            else if (action === 'copylink') copyPdocsPublicLink(btn.dataset.slug);
             else if (action === 'delete') softDeletePersonalDoc(id);
             else if (action === 'rename-folder') {
                 const folder = PDocsState.folders.find(f => f.id === id);
@@ -1506,6 +1513,9 @@ async function openPdocsBrowser(docId) {
             <span>更新于 ${pdocsFmtTime(doc.updated_at)}</span>
         `;
     }
+    // ⭐ 个人文档公开（2026-11-30）：只有已公开的文档才谈得上「复制公开链接」
+    const copyLinkBtn = $('pdocsBrowserCopyLinkBtn');
+    if (copyLinkBtn) copyLinkBtn.style.display = (doc.visibility === 'public') ? '' : 'none';
     if (contentEl) {
         await ensureMarkedLoaded();
         try {
@@ -1589,6 +1599,85 @@ async function softDeletePersonalDoc(docId) {
         return;
     }
     showToast('已移入回收站', 'success');
+    loadPersonalDocs();
+}
+
+// =========================================
+// ⭐ 个人文档公开（2026-11-30）
+//   后端：PUT /api/v0/document/<id>  带 {visibility}（**不带 owning** —— 个人公开文档
+//         保留自己的 owning，'0' 只属于平台公共文档）。
+//   公开后：`/document.html?slug=<slug>` 对所有人可访问；首次公开后端默认等级位 111111
+//         （含未登录访客）。随时可以取消公开。
+// =========================================
+
+/** 文档中心的绝对分享链接（仪表盘在 /user/ 下，BASE_PATH 由 js/config.js 给出）。 */
+function pdocsPublicDocUrl(slug) {
+    if (!slug) return '';
+    const base = (typeof window.BASE_PATH === 'string' && window.BASE_PATH) ? window.BASE_PATH : '..';
+    try {
+        const u = new URL(base + '/document.html', window.location.href);
+        u.search = '?slug=' + encodeURIComponent(slug);
+        return u.href;
+    } catch (e) {
+        return document.baseURI.replace(/user\/.*/, '') + 'document.html?slug=' + encodeURIComponent(slug);
+    }
+}
+
+/** 复制公开链接：clipboard 不可用时回落 execCommand，再不行就把链接显示出来让人手抄。 */
+async function copyPdocsPublicLink(slug) {
+    const url = pdocsPublicDocUrl(slug);
+    if (!url) {
+        showToast('这篇文档还没有可用的链接', 'error');
+        return;
+    }
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+            showToast('已复制公开链接', 'success');
+            return;
+        }
+    } catch (e) { /* 非安全上下文 / 用户拒绝：走下面的回落 */ }
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) { showToast('已复制公开链接', 'success'); return; }
+    } catch (e) { /* 继续兜底 */ }
+    showToast('复制失败，可手动复制：' + url, 'warning');
+}
+
+/**
+ * 设为公开 / 取消公开（二次确认 → PUT → 刷新列表）。
+ * ⚠️ 只发 visibility：owning / folder_id / permission_bits 一律不带，
+ *    公开范围交给后端默认（首次公开 = 111111），要收窄就在编辑器里勾等级位。
+ */
+async function setPersonalDocVisibility(docId, visibility, slug, folderName) {
+    const toPublic = visibility === 'public';
+    const M = window.Modal;
+    if (M && M.confirm) {
+        const detail = (toPublic && folderName) ? `它在私有目录里的文集名「${folderName}」也会一并显示。` : '';
+        const text = toPublic
+            ? `确认公开这篇文档？公开后任何人（包括未登录访客）都能通过文档中心看到它，也可以随时取消公开。${detail}`
+            : '确认取消公开？文档会立刻回到只有你自己能看到。';
+        const confirmed = await M.confirm(text, { title: toPublic ? '公开文档' : '取消公开' });
+        if (!confirmed) return;
+    }
+    const data = await pdocsRequest('/' + docId, {
+        method: 'PUT',
+        body: JSON.stringify({ visibility })
+    });
+    if (!data || data.code !== 200) {
+        showToast((data && data.msg) || '操作失败', 'error');
+        return;
+    }
+    showToast(toPublic ? '已公开，可在文档中心查看' : '已取消公开', 'success');
+    if (toPublic && slug) copyPdocsPublicLink(slug);
     loadPersonalDocs();
 }
 

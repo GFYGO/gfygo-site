@@ -3,7 +3,7 @@
  * 用户认证、权限按钮、主题切换、邮箱验证
  * Phase 2: ES Module — 共享资源通过 window 访问
  */
-import DashboardMenu from './dashboard.menu.js';
+import DashboardMenu from './dashboard.menu.js?v=20261130b';
 
 // ===== 从 window 获取共享资源 =====
 var AuthGuard = window.AuthGuard;

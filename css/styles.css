@@ -140,7 +140,7 @@ body.theme-gray .header {
   border-radius: var(--radius-md);
   cursor: pointer;
   box-shadow: var(--shadow-lg);
-  z-index: 200;
+  z-index: var(--z-sticky, 200);
   transition: background-color 0.3s ease, transform 0.2s ease;
   display: flex;
   align-items: center;

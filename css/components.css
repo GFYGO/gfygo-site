@@ -8,7 +8,9 @@
   position: fixed;
   top: 70px;
   right: 20px;
-  z-index: 999;
+  /* ⭐ 2026-11-30：原来写 999，被文档修订弹层(1200)/创作者抽屉(3000)/图片灯箱(4000)
+     整个压在下面 —— 用户开着这些层时收不到任何全局通知。层级口径见 core.css 的 --z-*。 */
+  z-index: var(--z-notification, 5000);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -112,7 +114,10 @@ body.theme-gray .notification-close:hover {
   position: fixed;
   top: 20px;
   right: 20px;
-  z-index: 9999;
+  /* ⭐ 2026-11-30：原来写 9999，低于共享弹窗 .modal-wrapper(10000) 与 permission-picker
+     覆盖层(10050) → 在弹窗里点「复制 / 保存」时那句「已复制」根本看不见。
+     规则：轻提示永远最高（见 core.css 的 --z-toast）。 */
+  z-index: var(--z-toast, 10200);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -145,6 +150,18 @@ body.theme-gray .notification-close:hover {
 .toast-show {
   opacity: 1;
   transform: translateX(0);
+}
+
+/* ⭐ 2026-11-30：同一条提示被重复触发时复用同一个 toast，靠这个类闪一下
+   （见 toast.js::show 的 findDuplicate 分支），而不是再叠一条一样的话。 */
+.toast-again {
+  animation: gfy-toast-nudge var(--dur-slow, 0.3s) var(--ease-standard, ease);
+}
+
+@keyframes gfy-toast-nudge {
+  0%, 100% { transform: translateX(0); }
+  35% { transform: translateX(-6px); }
+  70% { transform: translateX(3px); }
 }
 
 /* 错误提示（默认状态）：左侧红色高亮条 */
@@ -202,7 +219,7 @@ body.theme-gray .notification-close:hover {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 10000;
+  z-index: var(--z-modal, 10000);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -439,5 +456,221 @@ body.theme-gray .modal-btn-confirm {
     width: 28px;
     height: 28px;
     font-size: 0.75rem;
+  }
+}
+
+/* =========================================
+   ⭐ 2026-11-30（UI / 交互一致性批次）共享反馈组件
+   =========================================
+   为什么放 components.css：它是 24/25 个页面都加载的「通用组件」层（唯一例外
+   model/debug.html），而这四件套要覆盖主站 4 个表单页 + 仪表盘 + 组织页 + 发现页；
+   写进 core.css 会把「设计令牌层」和「组件层」混起来，写进 login.css 又只有登录系页面能用。
+
+   这三件套解决的是同一类问题：**反馈只有一句话、没有位置**。
+   此前全站 aria-invalid / aria-describedby / aria-required 加起来只有 2 处，
+   而表单校验 100% 走 Toast（右上角、3 秒消失）—— 注册页 3 个 Tab × 4 个字段
+   报「用户名长度3-20个字符」时，用户既看不出是哪个字段错，也来不及读完就消失了。
+   ========================================= */
+
+/* --- ① 字段级内联错误（由 js/toast.js::FieldFeedback 注入 <p class="field-error">） --- */
+.field-error {
+  display: block;
+  margin: 6px 0 0;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.5;
+  color: var(--color-danger);
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+/* 校验失败的控件：描边 + 外发光都用危险色，保证四套主题下都看得见。
+   这里必须带上 :focus 变体 —— 用户改错时焦点就在框上，
+   而 login.css / styles.css 的 `.form-group input:focus` 会把 border-color 顶回主色。 */
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"],
+input[aria-invalid="true"]:focus,
+textarea[aria-invalid="true"]:focus,
+select[aria-invalid="true"]:focus {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px var(--color-danger-soft, rgba(185, 28, 28, 0.1));
+}
+
+/* 输入即清错：js 监听 input 时会加这个类，避免「红框 + 已改对的输入」并存 */
+.field-error--pending {
+  opacity: 0.55;
+}
+
+/* --- ② 按钮忙碌态（js/utils.js::setBtnState 加 .is-busy + aria-busy） --- */
+/* 全站 14 处 setBtnState 调用此前只 disabled、不换态：提交后按钮文案改了
+   但没有 spinner，慢网下用户以为没点上（登录页此前连 disabled 都没有，可重复提交）。 */
+.is-busy {
+  position: relative;
+  cursor: progress;
+  pointer-events: none;
+  user-select: none;
+}
+
+.is-busy::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0.85;
+  animation: gfy-spin 0.7s linear infinite;
+}
+
+/* 图标挤在文字左侧，所以给内容一点左内边距，别压住第一个字 */
+button.is-busy,
+.btn.is-busy,
+.btn-primary.is-busy,
+.modal-btn.is-busy {
+  padding-left: 28px;
+}
+
+/* 只有图标没有文字的按钮（主题切换 / 关闭）不适合塞 spinner，退回降透明度 */
+.is-busy.no-spinner::after {
+  display: none;
+}
+
+.is-busy.no-spinner {
+  opacity: 0.6;
+}
+
+@keyframes gfy-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* prefers-reduced-motion 下 core.css 会把 animation-duration 压到 0.01ms，
+   spinner 会「冻在某一角度」而不是消失 —— 这里补一条静止态。 */
+@media (prefers-reduced-motion: reduce) {
+  .is-busy::after {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.45;
+  }
+}
+
+/* --- ③ 空态 / 加载中 / 出错 三件套（共享版式，新代码不再各写一套） --- */
+/* 现状：全站 91 处 class 里带 empty/loading/spinner/skeleton，分属 discover-state*、
+   dashboard-admin 的空状态、document.css 的 .doc-* 空态、以及零引用的
+   user/dashboard-workspace.css(.workspace-empty*)。四套长得都不一样。
+   本批只提供**一份**规范实现并在新代码里使用；把既有 4 套收敛过来属于大范围重构，
+   需要逐页真机验收，已单列在报告 §5 待确认项。 */
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-10, 40px) var(--space-5, 20px);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.state-block__icon {
+  font-size: var(--text-3xl, 1.875rem);
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.state-block__title {
+  font-size: var(--text-base, 1rem);
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.state-block__text {
+  max-width: 46ch;
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.7;
+}
+
+.state-block__action {
+  margin-top: var(--space-2, 8px);
+  padding: 8px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-white);
+  color: var(--color-primary);
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-base, 0.2s) var(--ease-standard, ease), border-color var(--dur-base, 0.2s);
+}
+
+.state-block__action:hover {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-primary);
+}
+
+/* 错误态：文字用危险色，但只用在「标题 + 重试」上，正文仍保持可读的次要色 */
+.state-block--error .state-block__title {
+  color: var(--color-danger);
+}
+
+.state-block--loading {
+  color: var(--color-text-muted);
+}
+
+.state-block__spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  animation: gfy-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-block__spinner {
+    animation: none;
+    border-top-color: var(--color-border);
+    background: var(--color-bg-secondary);
+  }
+}
+
+/* 骨架屏：列表首次加载时占位，避免「白屏 → 整页内容」的跳动 */
+.state-skeleton {
+  border-radius: var(--radius-sm, 6px);
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-secondary) 25%,
+    var(--color-bg-hover) 37%,
+    var(--color-bg-secondary) 63%
+  );
+  background-size: 400% 100%;
+  animation: gfy-skeleton 1.3s ease-in-out infinite;
+}
+
+@keyframes gfy-skeleton {
+  from { background-position: 100% 50%; }
+  to { background-position: 0 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-skeleton {
+    animation: none;
+    background: var(--color-bg-secondary);
+  }
+}
+
+/* --- ④ 触屏/窄屏的点击区与内边距收敛 --- */
+@media (max-width: 768px) {
+  /* 关闭按钮原来只有字形那么大（约 19×19px），低于 24×24 的可点区建议 */
+  .toast-close {
+    min-width: 32px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }

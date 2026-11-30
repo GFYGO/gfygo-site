@@ -14,7 +14,7 @@
  *   - 本组件只编辑 target='*' 且 level='*' 的规则；其余通配规则原样保留（不丢失）；
  *   - 属性 admin="false" 时不发 X-Permission-Context: admin（默认发送）。
  */
-import { esc, api, toast, injectStyles, moduleLabel, GfyElement, BASE_CSS } from './shared.js';
+import { esc, api, toast, injectStyles, moduleLabel, GfyElement, BASE_CSS } from './shared.js?v=20261130b';
 
 const CSS = BASE_CSS + `
 .perm-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}

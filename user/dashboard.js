@@ -3,12 +3,12 @@
  * 精简入口：全局初始化、用户信息、侧边栏、退出
  * Phase 2: ES Module — 共享资源通过 window 访问
  */
-import { initAuthModules, sendVerificationEmail, initSidebarToggle, initSettingsButton } from './dashboard.auth.js';
-import DashboardMenu from './dashboard.menu.js';
-import { initCheckinButtons } from './dashboard.checkin.js';
-import { initDeletion, renderDeletionStatus } from './dashboard.deletion.js';
-import { initProfile } from './dashboard.profile.js';
-import { PDocsState } from './dashboard.pdocs.js';
+import { initAuthModules, sendVerificationEmail, initSidebarToggle, initSettingsButton } from './dashboard.auth.js?v=20261130b';
+import DashboardMenu from './dashboard.menu.js?v=20261130b';
+import { initCheckinButtons } from './dashboard.checkin.js?v=20261130b';
+import { initDeletion, renderDeletionStatus } from './dashboard.deletion.js?v=20261130b';
+import { initProfile } from './dashboard.profile.js?v=20261130b';
+import { PDocsState } from './dashboard.pdocs.js?v=20261130b';
 
 // ===== 从 window 获取共享资源（config.js / toast.js / theme.js / utils.js 以普通 <script> 加载）=====
 var AuthGuard = window.AuthGuard;

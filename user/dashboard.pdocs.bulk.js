@@ -17,7 +17,7 @@ import {
     loadPersonalTrash,
     renderExplorerGrid,
     renderPdocsTrash,
-} from './dashboard.pdocs.js';
+} from './dashboard.pdocs.js?v=20261130b';
 
 var $ = window.$;
 var showToast = window.showToast;
@@ -212,7 +212,13 @@ async function pdocsBulkMove() {
     await pdocsBulkUpdate({ folder_id: folderId }, '已移动');
 }
 
-/** 「改可见性」：只提供公开/私有两种（组可见性需要组名，本页不猜）。 */
+/**
+ * 「改可见性」：只提供公开/私有两种（组可见性需要组名，本页不猜）。
+ * ⭐ 2026-11-30（个人文档公开）：**不再成对发送 `owning`** ——
+ *   旧写法把 public 的 owning 写成 '0'，等于把个人文档上交进平台公共目录
+ *  （脱离作者自己的文集与归属）。现在个人公开文档保留自己的 owning，
+ *   公共 tab 靠 `visibility` 认领、列表上标注作者与文集。
+ */
 async function pdocsBulkVisibility() {
     const sel = $('pdocsBulkVisibilitySelect');
     const visibility = sel ? sel.value : '';
@@ -220,10 +226,18 @@ async function pdocsBulkVisibility() {
         showToast('请选择目标可见性', 'error');
         return;
     }
-    // ⚠️ 可见性与归属必须**成对**发送：公开文档的 owning 是 '0'，私有是自己的 id；
-    //    只发 visibility 会让 owning 保持旧值（超管路径下会落成"公开但挂在某人名下"）。
-    const owning = (visibility === 'public') ? '0' : String(PDocsState.currentUserId);
-    await pdocsBulkUpdate({ visibility, owning }, '已改可见性');
+    if (visibility === 'public') {
+        const ids = pdocsBatchIds(PDocsState.selection);
+        const M = window.Modal;
+        if (M && M.confirm) {
+            const ok = await M.confirm(
+                `确认公开选中的 ${ids.length} 篇文档？公开后任何人（包括未登录访客）都能在文档中心看到，` +
+                '它们所在的文集名也会一并显示。可以随时取消公开。',
+                { title: '批量公开' });
+            if (!ok) return;
+        }
+    }
+    await pdocsBulkUpdate({ visibility }, '已改可见性');
 }
 
 /** 把文件夹列表灌进批量条的下拉（每次渲染列表时同步）。 */

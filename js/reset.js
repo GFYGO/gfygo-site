@@ -75,6 +75,12 @@ function showResetStep(name) {
 /** 按钮忙碌态（本页不加载 js/utils.js，故自带一份最小实现） */
 function setResetBusy(btn, busy, text) {
     if (!btn) return;
+    // ⭐ 2026-11-30：走共享实现（js/toast.js::FieldFeedback.setBusy），
+    //   与登录/注册/找回密码/仪表盘共用同一套忙碌反馈（.is-busy + aria-busy + 复位文案）。
+    if (typeof FieldFeedback !== 'undefined' && FieldFeedback.setBusy) {
+        FieldFeedback.setBusy(btn, busy, text);
+        return;
+    }
     btn.disabled = !!busy;
     if (text) btn.textContent = text;
 }
@@ -149,18 +155,28 @@ async function handleResetCodeSubmit(e) {
     const codeEl = document.getElementById('resetCode');
     const email = (emailEl && emailEl.value ? emailEl.value : '').trim();
     const code = (codeEl && codeEl.value ? codeEl.value : '').trim();
+    // ⭐ 2026-11-30：校验失败除了 Toast，还把话钉在出错的框下面（旧版只有右上角 3 秒的话，
+    //   「邮箱格式错」和「验证码格式错」都看不出是哪一个框的问题）。
+    const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+    const codeForm = document.getElementById('resetCodeForm');
+    if (fb) fb.clearForm(codeForm);
+    const bad = (el, msg) => {
+        if (fb && el) fb.error(el, msg);
+        Toast.show(msg);
+        if (el && el.focus) el.focus();
+    };
 
     if (!email) {
-        Toast.show('请输入注册邮箱');
+        bad(emailEl, '请输入注册邮箱');
         return;
     }
     if (!validResetEmail(email)) {
-        Toast.show('请输入有效的邮箱地址');
+        bad(emailEl, '请输入有效的邮箱地址');
         return;
     }
     // B1-2：新码是 8 位字母数字（去易混字符表）；兼容窗口内旧邮件的 6 位纯数字仍放行。
     if (!/^([2-9A-HJ-NP-Za-hj-np-z]{8}|\d{6})$/.test(code)) {
-        Toast.show('请输入邮件里的 8 位验证码（旧邮件的 6 位数字码同样有效）');
+        bad(codeEl, '请输入邮件里的 8 位验证码（旧邮件的 6 位数字码同样有效）');
         return;
     }
 
@@ -183,7 +199,9 @@ async function handleResetCodeSubmit(e) {
         }
 
         // 400「验证码无效或已过期」/ 429 限流 / 500：一律用后端 msg
-        Toast.show((resp && resp.msg) || '验证失败，请稍后重试');
+        const failMsg = (resp && resp.msg) || '验证失败，请稍后重试';
+        Toast.show(failMsg);
+        if (fb && codeEl) fb.error(codeEl, failMsg);
     } finally {
         setResetBusy(btn, false, '验证并继续');
     }
@@ -199,12 +217,20 @@ async function handleResetPasswordSubmit(e) {
     const confirm = confirmEl && confirmEl.value ? confirmEl.value : '';
 
     // 客户端前置校验：服务端最小长度也是 6（utils/validators.validate_password）
+    // ⭐ 2026-11-30：同上，把话钉在对应的框下面（这里两个框都在同一个表单里）
+    const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+    const pwdForm = document.getElementById('resetPasswordForm');
+    if (fb) fb.clearForm(pwdForm);
     if (pwd.length < 6) {
+        if (fb && pwdEl) fb.error(pwdEl, '密码长度不能少于 6 位');
         Toast.show('密码长度不能少于 6 位');
+        if (pwdEl && pwdEl.focus) pwdEl.focus();
         return;
     }
     if (pwd !== confirm) {
+        if (fb && confirmEl) fb.error(confirmEl, '两次输入的密码不一致');
         Toast.show('两次输入的密码不一致');
+        if (confirmEl && confirmEl.focus) confirmEl.focus();
         return;
     }
     if (!resetToken) {
@@ -230,7 +256,9 @@ async function handleResetPasswordSubmit(e) {
             return;
         }
 
-        Toast.show((resp && resp.msg) || '重置失败，请稍后重试');
+        const resetFail = (resp && resp.msg) || '重置失败，请稍后重试';
+        Toast.show(resetFail);
+        if (fb && pwdEl) fb.error(pwdEl, resetFail);
 
         // ⚠️ 失败原因不去猜 msg 文案（弱密码 / 凭据失效都会 400）。
         //    再问一次 /reset-token：只有服务端说「凭据不能用了」才切到失效面板，

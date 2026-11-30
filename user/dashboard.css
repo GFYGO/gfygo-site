@@ -1976,6 +1976,67 @@ body.theme-gray .deletion-btn--secondary:hover {
 /* =========================================
    ⭐ 统一标签（2026-10-06，B3）：个人文档编辑器的标签行
    ========================================= */
+/* ⭐ 2026-11-30（个人文档公开）：列表行上的「🌐 公开」徽章 */
+.pdocs-badge {
+    align-self: center;
+    font-size: 0.72rem;
+    line-height: 1.7;
+    padding: 0 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    color: var(--color-text-sub, #4b5563);
+    background: var(--color-bg-section-alt, #f3f4f6);
+    border: 1px solid var(--color-border-light, #e5e7eb);
+}
+.pdocs-badge--public {
+    color: var(--color-primary, #2563eb);
+    background: transparent;
+}
+
+/* ⭐ 2026-11-30（个人文档公开）：编辑器工具栏下的「公开开关 + 等级位」一行 */
+.pdocs-editor-visibility {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--color-border-light, #e5e7eb);
+    font-size: 0.85rem;
+}
+.pdocs-editor-visibility__main {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--color-text-sub, #4b5563);
+    white-space: nowrap;
+}
+.pdocs-editor-visibility__bits {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.pdocs-editor-visibility__bits label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--color-text-sub, #4b5563);
+}
+.pdocs-editor-visibility__bits-label {
+    font-size: 0.78rem;
+    color: var(--color-text-muted, #6b7280);
+}
+.pdocs-editor-visibility__bits.is-disabled { opacity: 0.45; }
+.pdocs-editor-visibility__bits.is-disabled label { cursor: default; }
+.pdocs-editor-visibility__hint {
+    flex: 1 1 220px;
+    font-size: 0.76rem;
+    color: var(--color-text-muted, #6b7280);
+}
+
 .pdocs-editor-tags {
     display: flex;
     align-items: center;

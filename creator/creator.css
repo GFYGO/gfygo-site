@@ -716,7 +716,7 @@ body.creator-resizing {
 /* =========================================
    9. 抽屉（修订历史 / 权限规则）
    ========================================= */
-.creator-drawer { position: fixed; inset: 0; z-index: 3000; display: flex; }
+.creator-drawer { position: fixed; inset: 0; z-index: var(--z-drawer, 3000); display: flex; }
 .creator-drawer[hidden] { display: none; }
 
 .creator-drawer__overlay {

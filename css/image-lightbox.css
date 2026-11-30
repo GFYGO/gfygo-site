@@ -14,7 +14,8 @@
 .doc-lightbox {
     position: fixed;
     inset: 0;
-    z-index: 4000;
+    /* 层级刻度见 core.css（--z-lightbox） */
+    z-index: var(--z-lightbox, 4000);
     display: flex;
     align-items: center;
     justify-content: center;

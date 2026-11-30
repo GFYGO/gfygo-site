@@ -9,7 +9,7 @@
  */
 import {
     renderBlocks, updateBindings, collectInputs, collectConfig,
-} from './dashboard.toolblocks.js';
+} from './dashboard.toolblocks.js?v=20261130b';
 
 var BASE_CSS = [
     ':host{display:block;font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tool-fg,#1f2328);}',

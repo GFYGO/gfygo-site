@@ -21,7 +21,7 @@
  * ⚠️ 由此 CSP 必须放行 `script-src ... blob:`（见 dashboard.html 的 CSP meta）。
  * ⚠️ 页面脚本每次打开标签都会重新执行一次（与重构前行为一致）；html/css 按页面版本缓存。
  */
-import { renderDeletionStatus } from './dashboard.deletion.js';
+import { renderDeletionStatus } from './dashboard.deletion.js?v=20261130b';
 
 var AuthGuard = window.AuthGuard;
 var API_BASE_URL = window.API_BASE_URL || '';
@@ -53,7 +53,7 @@ var PRIMARY_MENU = [
 // 构建版本号：便于在浏览器控制台一眼确认「当前跑的是哪一版」
 //   window.__DASHBOARD_BUILD__
 //   document.querySelector('script[src*="dashboard.menu.js"]').src
-var BUILD_VERSION = '20261129a';
+var BUILD_VERSION = '20261130b';
 window.__DASHBOARD_BUILD__ = BUILD_VERSION;
 
 var _menuData = null;

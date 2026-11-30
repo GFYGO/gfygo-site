@@ -10,7 +10,7 @@
  * 属性：slug / doc-id / title / mode(card|inline) / height / show-meta(false 关闭) / open-link(false 关闭)
  * 静态方法：GfyDocPreview.open({ slug, id, title }) → 弹窗快速查看（返回 Promise<boolean>）
  */
-import { esc, api, injectStyles, renderMarkdown, GfyElement, BASE_CSS } from './shared.js';
+import { esc, api, injectStyles, renderMarkdown, GfyElement, BASE_CSS } from './shared.js?v=20261130b';
 
 const CSS = BASE_CSS + `
 .gfy-open{white-space:nowrap;text-decoration:none}

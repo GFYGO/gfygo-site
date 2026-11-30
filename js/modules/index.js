@@ -11,10 +11,10 @@
  *   - <gfy-permission-editor>  权限节点编辑（卡片 / 嵌入）
  *   - window.GfyModules.{DocPreview,DocPicker,PermissionEditor}
  */
-import './shared.js';
-import { GfyDocPreview } from './gfy-doc-preview.js';
-import { GfyDocPicker } from './gfy-doc-picker.js';
-import { GfyPermissionEditor } from './gfy-permission-editor.js';
+import './shared.js?v=20261130b';
+import { GfyDocPreview } from './gfy-doc-preview.js?v=20261130b';
+import { GfyDocPicker } from './gfy-doc-picker.js?v=20261130b';
+import { GfyPermissionEditor } from './gfy-permission-editor.js?v=20261130b';
 
 window.GfyModules = window.GfyModules || {};
 window.GfyModules.DocPreview = GfyDocPreview;

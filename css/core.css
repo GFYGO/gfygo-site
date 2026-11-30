@@ -39,15 +39,100 @@
   --color-text-secondary: #036b4d;
   --color-border: #a7f3d0;
 
-  /* ⭐ P2（2026-10-15 审查）：以下变量此前**只被引用、从未定义** ——
-     `var(--x, fallback)` 的 fallback 成了唯一取值来源，主题（body.theme-*）无法覆盖它们。
-     这里用"别名"定义：`var()` 在**计算值**时按元素替换，所以别名会跟随各主题对
-     `--color-bg-white` 等的覆盖自动变化，不需要在每个主题块里重复写一遍。 */
+  /* ⭐ 2026-11-30（UI / 交互一致性批次）语义状态色补进 :root。
+     此前 --color-danger / --color-warning / --color-on-primary **只在下面 4 个 body.theme-*
+     块里定义**，而 theme.js 是 body 末尾的普通脚本 —— 首屏（以及 theme.js 没加载成功时）
+     这些变量根本不存在：creator.css:61/145/707/821、skill.css:232/233/236/237 等
+     12 处**没写兜底**的引用在 computed-value 阶段非法，危险/警告文字退化成继承色。
+     取值与 green 主题逐字一致 → 有主题时零视觉变化，只是把「没主题也必须正确」补齐。 */
+  --color-danger: #b91c1c;
+  --color-warning: #b45309;
+  --color-success: #047857;
+  --color-on-primary: #052e1a;
+  --color-danger-soft: rgba(185, 28, 28, 0.10);
+  --color-warning-soft: rgba(180, 83, 9, 0.12);
+  --color-success-soft: rgba(4, 120, 87, 0.12);
+
+  /* 间距刻度：全站此前 0 个间距令牌（唯一相关的 --spacing-section 是「80px 24px」这种
+     padding 简写值，不能当标度用），而 css/ 下 padding/gap/margin 手写了几百个字面值。
+     本批新增的组件（.field-error / .is-busy / .state-*）先按此表取值，后续按页收敛。 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* 字号刻度：css/ 下现有 169 处 font-size、35 个互不相同的取值
+     （0.6rem～22px，其中 0.83/0.84/0.86rem 这类只差 0.01rem 的就近并入本表）。
+     新代码按这 7 档取，不要再写第 36 个值。 */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* 圆角：已有 sm/md/lg 三档，但 133 处 border-radius 里 22 个取值各写各的；
+     999px（药丸）与 50%（正圆）出现频次最高却没有令牌，这里补上。 */
+  --radius-pill: 999px;
+  --radius-xl: 24px;
+
+  /* 动效刻度：41 处 transition、31 种写法（0.15/0.18/0.2/0.25/0.3s，还混了
+     .15s 这种省掉前导零的风格），并有 3 处 `transition: all`（会连带过渡
+     width/height 等布局属性，掉帧）。新代码只用下面这一组。 */
+  --dur-fast: 0.15s;
+  --dur-base: 0.2s;
+  --dur-slow: 0.3s;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* 层级刻度：全站 30 处 z-index 用了 20 个裸值（0/1/2/40/50/60/80/98/99/100/120/
+     200/1200/3000/4000/9999/10000/10050），已经造成两处可复现的遮挡 bug：
+       ① 轻提示 .toast-container(9999) 低于共享弹窗 .modal-wrapper(10000) 和
+          permission-picker 的覆盖层(10050) → 在弹窗里触发的 toast 被压在遮罩底下；
+       ② 全局通知 .notification-toast(999) 低于文档修订弹层(1200)/创作者抽屉(3000)/
+          灯箱(4000) → 打开这些层时通知完全看不见。
+     口径：**同级弹层各占一格，toast 永远在最上**。 */
+  --z-header: 100;
+  --z-dropdown: 120;
+  --z-sticky: 200;
+  --z-page-modal: 1200;
+  --z-drawer: 3000;
+  --z-lightbox: 4000;
+  --z-notification: 5000;
+  --z-modal: 10000;
+  --z-picker: 10050;
+  --z-toast: 10200;
+}
+
+/* =========================================
+   1.0b 主题联动的别名 —— 必须声明在 body 上（2026-11-30 修正）
+   =========================================
+   原注释说「写在 :root 的别名会跟随各主题对 --color-bg-white 的覆盖自动变化」，
+   **这句是错的**：`var()` 在「声明所在元素」的 computed-value 阶段就替换完了，
+   而主题覆盖写在 body 上（比 :root 更深一层），回灌不进 :root 的别名 ——
+   于是别名被烤成 green 主题的常量。实测 `--color-bg` 恒为 #aeffd5（浅薄荷），
+   命中 6 处深色页面：image-lightbox.css:39/125、create-tool.css:102/351、
+   permission-picker.css:534/563/571（这三处本来给的兜底是 #fff / #0f172a，
+   即调用点自己也没料到会拿到薄荷色）。别名组下移到 body 后主题覆盖才真的生效。 */
+body {
   --color-surface: var(--color-bg-white);
   --color-surface-muted: var(--color-bg-secondary);
   --color-border-light: var(--color-border);
   --color-bg: var(--color-bg-section-alt);
   --color-bg-primary: var(--color-bg-white);
+  /* 这三个此前「只被引用、从未定义」，全靠调用点的兜底色活着，
+     于是深色主题下它们也永远是那个浅灰兜底。现在改成主题联动别名。 */
+  --color-text-light: var(--color-text-muted);
+  --color-bg-muted: color-mix(in srgb, var(--color-text-main) 8%, transparent);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  --color-success-soft: color-mix(in srgb, var(--color-success) 12%, transparent);
 }
 
 /* =========================================
@@ -245,7 +330,7 @@ a { text-decoration: none; color: inherit; transition: color 0.2s ease; }
   top: calc(100% + 10px);
   right: 0;
   /* 高于 header 的 100 与移动端折叠导航的 99，避免面板被导航叠住 */
-  z-index: 120;
+  z-index: var(--z-dropdown, 120);
   width: 320px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - var(--header-height) - 24px);

@@ -12,7 +12,7 @@
  * 事件：gfy-change  detail = { ids: number[], items: [{id,title,slug}] }
  * 方法：getSelection() / setSelection(ids) / reload()
  */
-import { esc, api, injectStyles, debounce, GfyElement, BASE_CSS } from './shared.js';
+import { esc, api, injectStyles, debounce, GfyElement, BASE_CSS } from './shared.js?v=20261130b';
 
 const CSS = BASE_CSS + `
 .pick-search{display:flex;gap:8px;margin-bottom:10px}

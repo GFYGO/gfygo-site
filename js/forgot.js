@@ -76,6 +76,13 @@ function validForgotEmail(value) {
 /** 按钮忙碌态（本页不加载 js/utils.js，故自带一份最小实现） */
 function setForgotBusy(btn, busy, text) {
     if (!btn) return;
+    // ⭐ 2026-11-30：优先走共享实现（js/toast.js::FieldFeedback.setBusy），
+    //   这样登录/注册/找回/重置/仪表盘的忙碌态是同一套（.is-busy spinner + aria-busy
+    //   + 复位原文案），而不是每页各写一版只改 disabled 的。
+    if (typeof FieldFeedback !== 'undefined' && FieldFeedback.setBusy) {
+        FieldFeedback.setBusy(btn, busy, text);
+        return;
+    }
     btn.disabled = !!busy;
     if (text) btn.textContent = text;
 }
@@ -104,11 +111,21 @@ function bindForgotForm() {
 
         const emailInput = document.getElementById('forgotEmail');
         const email = (emailInput && emailInput.value ? emailInput.value : '').trim();
+        const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+        const form = document.getElementById('forgotForm');
+        if (fb) fb.clearForm(form);
+        // ⭐ 2026-11-30：校验失败同时钉在邮箱框下方（旧版只有右上角 3 秒的 Toast）
         if (!email) {
+            if (fb && emailInput) fb.error(emailInput, '请输入注册邮箱');
             Toast.show('请输入注册邮箱');
+            if (emailInput && emailInput.focus) emailInput.focus();
             return;
         }
-        if (!validForgotEmail(email)) return;
+        if (!validForgotEmail(email)) {
+            if (fb && emailInput) fb.error(emailInput, '请输入有效的邮箱地址');
+            if (emailInput && emailInput.focus) emailInput.focus();
+            return;
+        }
 
         const cfToken = requireForgotToken();
         if (cfToken === null) return;
@@ -132,9 +149,12 @@ function bindForgotForm() {
             }
 
             // 400 / 429 / 500：一律以后端 msg 为准（它已经把原因写成人话）
-            if (resp && resp.msg) Toast.show(resp.msg);
-            else if (resp === null) Toast.show('网络连接失败，请检查网络后重试');
-            else Toast.show('发送失败，请稍后重试');
+            const failMsg = (resp && resp.msg)
+                ? resp.msg
+                : (resp === null ? '网络连接失败，请检查网络后重试' : '发送失败，请稍后重试');
+            Toast.show(failMsg);
+            // ⭐ 2026-11-30：限流/格式错的答复也要留在字段旁边，而不是只飘 3 秒
+            if (fb && emailInput) fb.error(emailInput, failMsg);
 
             // Turnstile token 是一次性的：失败后必须换一张新的再提交
             if (forgotWidget) forgotWidget.reset();

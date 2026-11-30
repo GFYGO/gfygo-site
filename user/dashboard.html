@@ -15,21 +15,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="dns-prefetch" href="//back.gwl.net.cn">
     <title>个人主页 | GWL</title>
-    <link rel="stylesheet" href="./../css/core.css?v=20261129a">
-    <link rel="stylesheet" href="./../css/styles.css?v=20261129a">
-    <link rel="stylesheet" href="./../css/components.css?v=20261129a">
+    <link rel="stylesheet" href="./../css/core.css?v=20261130b">
+    <link rel="stylesheet" href="./../css/styles.css?v=20261130b">
+    <link rel="stylesheet" href="./../css/components.css?v=20261130b">
     <!-- 第三方工具页复用首页的 feature-grid / feature-tile 观感 -->
-    <link rel="stylesheet" href="./../css/feature-grid.css?v=20261129a">
-    <link rel="stylesheet" href="./../css/image-lightbox.css?v=20261129a">
-  <link rel="stylesheet" href="./dashboard.css?v=20261129a">
+    <link rel="stylesheet" href="./../css/feature-grid.css?v=20261130b">
+    <link rel="stylesheet" href="./../css/image-lightbox.css?v=20261130b">
+  <link rel="stylesheet" href="./dashboard.css?v=20261130b">
     <!--
       ⚠️ dashboard-profile.css 是「个人主页（#panel-home）」的唯一样式来源
       （profile-banner / profile-avatar-large / profile-cards / card / calendar-* / checkin-btn）。
       该文件此前**从未被任何 HTML 引用**（孤儿文件）→ 个人主页长期是无样式的裸 DOM。
       删除或重命名它之前，先确认 #panel-home 的结构是否仍在使用。
     -->
-    <link rel="stylesheet" href="./dashboard-profile.css?v=20261129a">
-    <link rel="stylesheet" href="./dashboard-admin.css?v=20261129a">
+    <link rel="stylesheet" href="./dashboard-profile.css?v=20261130b">
+    <link rel="stylesheet" href="./dashboard-admin.css?v=20261130b">
     <!-- ⭐ P2-8（2026-10-21 审查）：EasyMDE 的 CSS/JS 改为懒加载（dashboard.pdocs.js::ensureEasyMDELoaded） -->
     <link rel="icon" href="./../favicon.png" type="image/png">
 </head>
@@ -442,6 +442,8 @@
                             </div>
                             <div class="pdocs-browser-actions">
                                 <button class="pdocs-btn pdocs-btn--ghost" id="pdocsBrowserOpenInDocBtn" title="在文档中心打开">🔗 外部打开</button>
+                                <!-- ⭐ 2026-11-30（个人文档公开）：已公开时才出现，复制到剪贴板 -->
+                                <button class="pdocs-btn pdocs-btn--ghost" id="pdocsBrowserCopyLinkBtn" title="复制公开链接" style="display:none">🔗 复制链接</button>
                                 <!-- ⭐ B5：单篇导出 Markdown（含 YAML front-matter） -->
                                 <button class="pdocs-btn pdocs-btn--ghost" id="pdocsBrowserExportBtn" title="导出为 Markdown 文件">⬇ 导出 .md</button>
                                 <button class="pdocs-btn pdocs-btn--secondary" id="pdocsBrowserEditBtn">✏️ 编辑</button>
@@ -461,6 +463,25 @@
                             <input type="text" class="pdocs-title-input" id="pdocsTitleInput" placeholder="文档标题" maxlength="200">
                             <button class="pdocs-btn pdocs-btn--ghost" id="pdocsPreviewToggleBtn">👁 预览</button>
                             <button class="pdocs-btn pdocs-btn--primary" id="pdocsSaveBtn">💾 保存</button>
+                        </div>
+                        <!-- ⭐ 2026-11-30（个人文档公开）：公开开关 + 等级位勾选。
+                             · 开关只改 visibility，**不动 owning**（个人公开文档仍挂自己名下）。
+                             · 等级位只在动过时才随保存提交；首次公开由后端给默认 111111（含未登录访客）。
+                             · 第 6 位（超管兜底位）由后端恒置 1，UI 不暴露。 -->
+                        <div class="pdocs-editor-visibility" id="pdocsVisRow">
+                            <label class="pdocs-editor-visibility__main" for="pdocsPublicToggle">
+                                <input type="checkbox" id="pdocsPublicToggle">
+                                <span>🌐 公开这篇文档</span>
+                            </label>
+                            <span class="pdocs-editor-visibility__bits" id="pdocsBitsRow">
+                                <span class="pdocs-editor-visibility__bits-label">可见范围</span>
+                                <label><input type="checkbox" class="pdocs-bit" data-bit="0">Lv1 / 未登录</label>
+                                <label><input type="checkbox" class="pdocs-bit" data-bit="1">Lv2</label>
+                                <label><input type="checkbox" class="pdocs-bit" data-bit="2">Lv3</label>
+                                <label><input type="checkbox" class="pdocs-bit" data-bit="3">Lv4</label>
+                                <label><input type="checkbox" class="pdocs-bit" data-bit="4">Lv5</label>
+                            </span>
+                            <span class="pdocs-editor-visibility__hint" id="pdocsVisHint"></span>
                         </div>
                         <!-- ⭐ 标签（2026-10-06，B3）：逗号分隔；联想走 /api/v0/tags/suggest -->
                         <div class="pdocs-editor-tags">
@@ -681,26 +702,26 @@
     </div>
 
     <!-- 共享脚本：普通 <script> 加载，暴露到 window -->
-    <script src="./../js/config.js?v=20261129a"></script>
-    <script src="./../js/sanitize.js?v=20261129a"></script>
-    <script src="./../js/utils.js?v=20261129a"></script>
-    <script src="./../js/toast.js?v=20261129a"></script>
-    <script src="./../js/theme.js?v=20261129a"></script>
-    <script src="./../js/modal.js?v=20261129a"></script>
+    <script src="./../js/config.js?v=20261130b"></script>
+    <script src="./../js/sanitize.js?v=20261130b"></script>
+    <script src="./../js/utils.js?v=20261130b"></script>
+    <script src="./../js/toast.js?v=20261130b"></script>
+    <script src="./../js/theme.js?v=20261130b"></script>
+    <script src="./../js/modal.js?v=20261130b"></script>
     <!-- Dashboard 模块：ES Module 加载 -->
-    <script src="./../js/avatar-menu.js?v=20261129a"></script>
-  <script src="./../js/image-lightbox.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.permission.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.auth.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.checkin.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.deletion.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.toolview.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.menu.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.notifications.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.workspace.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.tools.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.pdocs.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.profile.js?v=20261129a"></script>
-    <script type="module" src="./dashboard.js?v=20261129a"></script>
+    <script src="./../js/avatar-menu.js?v=20261130b"></script>
+  <script src="./../js/image-lightbox.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.permission.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.auth.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.checkin.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.deletion.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.toolview.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.menu.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.notifications.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.workspace.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.tools.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.pdocs.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.profile.js?v=20261130b"></script>
+    <script type="module" src="./dashboard.js?v=20261130b"></script>
 </body>
 </html>

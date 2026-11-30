@@ -18,7 +18,7 @@ import {
     pdocsExtractSummary,
     pdocsSafeValue,
     showPdocsView,
-} from './dashboard.pdocs.js';
+} from './dashboard.pdocs.js?v=20261130b';
 
 var AuthGuard = window.AuthGuard;
 var API_BASE_URL = window.API_BASE_URL;
@@ -430,6 +430,7 @@ async function openPdocsEditor(docId) {
         // 新建：没有"原可见性"，保存用 private 默认值（见 savePersonalDoc）
         PDocsState.editingVisibility = null;
         PDocsState.editingPermissionBits = null;
+        pdocsFillVisUi(null);
         preview.style.display = 'none';
         preview.innerHTML = '';
         titleInput.focus();
@@ -453,6 +454,7 @@ async function openPdocsEditor(docId) {
     //    否则在浏览视图里编辑一篇公开文档再保存会把它悄悄改成私有。
     PDocsState.editingVisibility = (data.data && data.data.visibility) || null;
     PDocsState.editingPermissionBits = (data.data && data.data.permission_bits) || null;
+    pdocsFillVisUi(data.data);
     preview.style.display = 'none';
     preview.innerHTML = '';
     // ⭐ B3：把已存标签填回输入框（单独一个请求；失败保留空值，不阻塞编辑）
@@ -515,6 +517,78 @@ function pdocsShowConflictDialog(conflict, editorName) {
     });
 }
 
+// =========================================
+// ⭐ 个人文档公开（2026-11-30）：编辑器工具栏的公开开关 + 等级位
+//   · 开关决定 `visibility`；`owning` 一律不发（个人公开文档保留自己的归属）。
+//   · 等级位**只在用户动过勾选时才发**：没动就不发，让后端沿用原值 ——
+//     首次公开由后端给默认 111111（含未登录访客）。
+//   · 取消公开时等级位原样保留（回到私有后位本来就不参与判定）。
+// =========================================
+
+var pdocsVisUiBound = false;
+
+function pdocsVisUi() {
+    return {
+        row: $('pdocsVisRow'),
+        toggle: $('pdocsPublicToggle'),
+        bitsBox: $('pdocsBitsRow'),
+        bits: Array.prototype.slice.call(document.querySelectorAll('#pdocsBitsRow .pdocs-bit')),
+        hint: $('pdocsVisHint')
+    };
+}
+
+/** 按当前勾选刷新等级位的可用性与提示文案。 */
+function pdocsSyncVisUi() {
+    const ui = pdocsVisUi();
+    if (!ui.toggle) return;
+    const open = !!ui.toggle.checked;
+    ui.bits.forEach(cb => { cb.disabled = !open; });
+    if (ui.bitsBox) ui.bitsBox.classList.toggle('is-disabled', !open);
+    if (ui.hint) {
+        ui.hint.textContent = open
+            ? '公开后任何人打开这个链接都能看；取消勾选即把对应等级挡在门外（第 1 位含未登录访客）。'
+            : '当前只有你自己能看到。';
+    }
+}
+
+/** 用文档原值回填控件；doc 为 null（新建）= 私有 + 等级位全开（后端首次公开也是这个默认）。 */
+function pdocsFillVisUi(doc) {
+    const ui = pdocsVisUi();
+    if (!ui.toggle) return;
+    const vis = (doc && doc.visibility) || 'private';
+    const bits = (doc && doc.permission_bits) || '111111';
+    ui.toggle.checked = (vis === 'public');
+    ui.bits.forEach((cb, i) => {
+        cb.checked = String(bits).charAt(i) === '1';
+    });
+    pdocsSyncVisUi();
+    if (!pdocsVisUiBound) {
+        pdocsVisUiBound = true;
+        if (ui.toggle) on(ui.toggle, 'change', pdocsSyncVisUi);
+        ui.bits.forEach(cb => on(cb, 'change', pdocsSyncVisUi));
+    }
+}
+
+/** 读当前勾选 → `{visibility, permission_bits?}`；控件缺失时退回「沿用原文」的历史行为。 */
+function pdocsReadVisUi() {
+    const ui = pdocsVisUi();
+    if (!ui.toggle) {
+        return {
+            visibility: PDocsState.editingVisibility || 'private',
+            permission_bits: PDocsState.editingPermissionBits || null
+        };
+    }
+    const open = !!ui.toggle.checked;
+    const bits = ui.bits.map(cb => (cb.checked ? '1' : '0')).join('') + '1';
+    const original = String(PDocsState.editingPermissionBits || '');
+    if (!open) {
+        // 私有：等级位不参与判定，不主动改写（原文档是什么就还是什么）
+        return { visibility: 'private', permission_bits: null };
+    }
+    const changed = !/^[01]{6}$/.test(original) || original !== bits;
+    return { visibility: 'public', permission_bits: changed ? bits : null };
+}
+
 async function savePersonalDoc() {
     const title = $('pdocsTitleInput').value.trim();
     const content = PDocsState.editorInstance
@@ -532,13 +606,15 @@ async function savePersonalDoc() {
 
     // ⭐ P2（2026-10-15 审查）：可见性 / 权限位**沿用原文**，只有新建才用默认值。
     //    原先写死 'private' → 超管编辑一篇公开文档再保存会把它变成私有。
+    // ⭐ 2026-11-30（个人文档公开）：改为读工具栏上的公开开关；等级位只在动过时才发。
+    const visChoice = pdocsReadVisUi();
     const bodyObj = {
         title,
         content,
         summary: pdocsExtractSummary(content),
-        visibility: PDocsState.editingVisibility || 'private',
-        permission_bits: PDocsState.editingPermissionBits || '100000'
+        visibility: visChoice.visibility
     };
+    if (visChoice.permission_bits) bodyObj.permission_bits = visChoice.permission_bits;
     // 「是否编辑中」用存在性判断：editingId = 0 是合法主键。
     // ⚠️ 旧写法 `if (PDocsState.editingId)` 在 id=0 时走 else 分支 → **POST 新建一篇重复文档**。
     const editingId = pdocsIsValidId(PDocsState.editingId) ? PDocsState.editingId : null;

@@ -11,7 +11,7 @@
  *   现在直接复用 `dashboard.auth.js` 导出的 `ROLE_NAMES`（它已对齐全站命名，
  *   与主站 `js/index.js::ROLE_NAMES` 逐字一致），避免**第三份**同名映射。
  */
-import { ROLE_NAMES } from './dashboard.auth.js';
+import { ROLE_NAMES } from './dashboard.auth.js?v=20261130b';
 
 function parseScope(scopeId) {
     if (!scopeId) return { type: null, id: null };

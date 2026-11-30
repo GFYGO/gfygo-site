@@ -185,12 +185,33 @@ function canViewByBits(bits, visibility, userLevel) {
 
 /**
  * 计算文档应展示的 tab（公有 / 组 / 私有）
- * - private 文档 → 私有 tab（仍按 visibility）
- * - 非 private 文档：owning='0' → 公有 tab；owning!='0' → 组 tab
+ * ⭐ 2026-11-30（个人文档公开）：**一律按 visibility 分 tab**。
+ *   作者把自己私有文档设成公开后，`owning` 仍是他的用户 id（`'0'` 只属于平台公共文档），
+ *   旧口径「非 private 且 owning!=='0' → 组 tab」会把这类文档错分进「组」。
  */
 function owningToTab(doc) {
-  if (doc.visibility === 'private') return 'private';
-  return doc.owning === '0' ? 'public' : 'group';
+  if (doc.visibility === 'group') return 'group';
+  if (doc.visibility === 'public') return 'public';
+  return 'private';
+}
+
+/**
+ * ⭐ 个人公开文档（2026-11-30）：visibility='public' 但 owning 是作者的用户 id
+ *（`'0'` 是平台公共文档的哨兵）。前端用它决定要不要标注「作者 / 文集」。
+ */
+function isPersonalPublicDoc(doc) {
+  return !!doc && doc.visibility === 'public' &&
+         String(doc.owning === null || doc.owning === undefined ? '' : doc.owning) !== '0';
+}
+
+/** 个人公开文档的来源信息（作者、文集）—— 官方公共文档返回空数组，不加噪声。 */
+function docOwnerParts(doc) {
+  if (!isPersonalPublicDoc(doc)) return [];
+  const parts = [];
+  if (doc.author_username) parts.push('👤 ' + String(doc.author_username));
+  else if (doc.author_id !== null && doc.author_id !== undefined) parts.push('👤 ID ' + String(doc.author_id));
+  if (doc.folder_name) parts.push('📁 文集：' + String(doc.folder_name));
+  return parts;
 }
 
 /**
@@ -438,9 +459,15 @@ function renderDocSidebarTree(keyword = '') {
 function docItemHTML(d) {
   const active = __DOC.currentSlug === d.slug ? ' is-active' : '';
   const href = `#/doc/${encodeURIComponent(d.slug)}`;
+  // ⭐ 个人公开文档：左栏条目上标出作者与文集（它在公共目录树里没有位置，见后端 folder 口径）
+  const by = docOwnerParts(d).map(p => escapeHtml(p)).join('<span class="doc-item__by-sep">·</span>');
+  const byLine = by ? `<span class="doc-item__by">${by}</span>` : '';
   return `<a href="${href}" class="doc-item${active}" data-slug="${escapeAttr(d.slug)}">
     <span class="doc-item__icon">${escapeHtml(d.icon || '📄')}</span>
-    <span>${escapeHtml(d.title)}</span>
+    <span class="doc-item__body">
+      <span class="doc-item__title">${escapeHtml(d.title)}</span>
+      ${byLine}
+    </span>
   </a>`;
 }
 
@@ -470,11 +497,15 @@ function renderHomeCategoryGrids() {
   }
   grid.innerHTML = visibleDocs.map(d => {
     const href = `#/doc/${encodeURIComponent(d.slug)}`;
+    // ⭐ 个人公开文档：卡片上补一行「👤 作者 · 📁 文集」，与官方公共文档区分开
+    const by = docOwnerParts(d).map(p => escapeHtml(p)).join(' · ');
+    const byLine = by ? `<div class="feature-tile__by">${by}</div>` : '';
     return `<a class="feature-tile" href="${href}">
       <div class="feature-tile__img">${escapeHtml(d.icon || '📚')}</div>
       <div class="feature-tile__content">
         <div class="feature-tile__title">${escapeHtml(d.title)}</div>
         <div class="feature-tile__desc">${escapeHtml(d.summary || '')}</div>
+        ${byLine}
       </div>
     </a>`;
   }).join('');

@@ -47,6 +47,11 @@ function safeLoginRedirect() {
 //: 由 js/turnstile-widget.js 的 mount() 返回，负责取 token / 重置
 let loginWidget = null;
 let loginBound = false;
+/* ⭐ 2026-11-30（UI / 交互一致性批次）：提交进行中的标志。
+   旧实现提交期间按钮**完全没有任何忙碌态**（本页连 js/utils.js 都不加载），
+   慢网里连点 N 下就会并发发 N 次 /auth/login；Turnstile token 是一次性的，
+   于是第 2 次起必然失败，用户看到的是「一会儿成功一会儿又报错」。 */
+let loginSubmitting = false;
 
 /** DOM 就绪回调（脚本在 body 末尾，通常 readyState 已经是 interactive） */
 function onLoginDomReady(fn) {
@@ -107,17 +112,46 @@ function bindLoginForm() {
 
     formEl.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (loginSubmitting) return;          // 见文件头 loginSubmitting 的说明
+
         const formData = new FormData(formEl);
         const username = (formData.get('username') || '').toString().trim();
         const password = (formData.get('password') || '').toString();
+        // 按钮没有 id，用 form 内查找回退；拿不到就只挡重入（不抛错）
+        const submitBtn = formEl.querySelector ? formEl.querySelector('button[type="submit"]') : null;
+        const usernameInput = formEl.querySelector ? formEl.querySelector('[name="username"]') : null;
+        const passwordInput = formEl.querySelector ? formEl.querySelector('[name="password"]') : null;
+        const fb = typeof FieldFeedback !== 'undefined' ? FieldFeedback : null;
+        if (fb) fb.clearForm(formEl);
 
         if (!username || !password) {
+            /* ⭐ 2026-11-30：错误要钉在**出错的那个框**下面，而不是只有一句
+               飘在右上角、3 秒就消失、还不说是哪个字段的话。Toast 保留（冗余 + 不动既有断言）。 */
+            if (fb) {
+                if (!username) fb.error(usernameInput, '请输入用户名');
+                if (!password) fb.error(passwordInput, '请输入密码');
+                fb.focusFirstInvalid(formEl);
+            }
             if (typeof Toast !== 'undefined') Toast.show('请输入用户名和密码');
             return;
         }
 
         const cfToken = requireLoginToken();
         if (cfToken === null) return;
+
+        loginSubmitting = true;
+        if (fb) fb.setBusy(submitBtn, true, '登录中…');
+        else if (submitBtn) submitBtn.disabled = true;
+
+        const fail = (msg) => {
+            if (fb && passwordInput) fb.error(passwordInput, msg);
+            if (typeof Toast !== 'undefined') Toast.show(msg);
+            // token 是一次性的：无论哪一步失败，下一次提交都必须换一张新的
+            if (loginWidget) loginWidget.reset();
+            loginSubmitting = false;
+            if (fb) fb.setBusy(submitBtn, false, '登录');
+            else if (submitBtn) submitBtn.disabled = false;
+        };
 
         try {
             const response = await fetch(`${API_BASE_URL}/api/v0/auth/login`, {
@@ -131,17 +165,15 @@ function bindLoginForm() {
                 AuthGuard.setToken(data.data.access_token, data.data.expires_in);
                 if (typeof Toast !== 'undefined') Toast.show('登录成功', 'success');
                 // ⭐ P2：支持 ?redirect=（只接受站内相对路径，见 safeLoginRedirect）
+                // 故意**不**解除忙碌态：跳转前的这 500ms 里按钮保持「登录中…」，不给重复提交留缝。
                 setTimeout(() => { window.location.href = safeLoginRedirect(); }, 500);
-            } else {
-                // 失败原因以后端 msg 为准：site-back/utils/turnstile.py 会把
-                // Turnstile 的 error-codes（timeout-or-duplicate 等）翻译成人话再返回
-                if (typeof Toast !== 'undefined') Toast.show(data?.msg || '登录失败');
-                // token 是一次性的：无论哪一步失败，下一次提交都必须换一张新的
-                if (loginWidget) loginWidget.reset();
+                return;
             }
+            // 失败原因以后端 msg 为准：site-back/utils/turnstile.py 会把
+            // Turnstile 的 error-codes（timeout-or-duplicate 等）翻译成人话再返回
+            fail(data?.msg || '登录失败');
         } catch {
-            if (typeof Toast !== 'undefined') Toast.show('网络错误');
-            if (loginWidget) loginWidget.reset();
+            fail('网络错误，请检查网络后重试');
         }
     });
 }

@@ -34,8 +34,8 @@
  *    用户就会被自己踢下线。
  */
 
-import { refreshUserProfileLocal } from './dashboard.auth.js';
-import { initApiKeyPanel } from './dashboard.apikey.js';
+import { refreshUserProfileLocal } from './dashboard.auth.js?v=20261130b';
+import { initApiKeyPanel } from './dashboard.apikey.js?v=20261130b';
 
 // ===== 从 window 获取共享资源（config.js / utils.js / toast.js 以普通 <script> 加载）=====
 var AuthGuard = window.AuthGuard;

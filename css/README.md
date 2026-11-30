@@ -5,7 +5,17 @@
 
 ## 核心文件（所有页面必加载）
 
-- **`css/core.css`** — CSS 变量、4 套主题系统（green/light/gray/dark_green）、Reset、基础排版。所有页面第一个加载
+- **`css/core.css`** — 设计令牌源、4 套主题系统（green/light/gray/dark_green）、Reset、基础排版。所有页面第一个加载。
+  ⭐ **2026-11-30 起这里是唯一的设计令牌源**，五套标度都在 `body` 之上：
+  `--space-1..12`（间距）/ `--text-xs..3xl`（字号）/ `--radius-sm|md|lg|xl|pill`（圆角）/
+  `--dur-fast|base|slow` + `--ease-standard|spring`（动效）/ `--z-header..z-toast`（10 档层级，
+  口径：**同级弹层各占一格、toast 永远在最上**）。语义状态色 `--color-danger|warning|success|on-primary`
+  **在 `:root` 也有一份**（与 green 主题同值）——因为 `theme.js` 是 body 末尾的脚本，只写在
+  `body.theme-*` 里会让首屏（以及 theme.js 被拦时）的 `var(--color-danger)` 非法。
+  ⚠️ **引用「会被主题覆盖的变量」的别名必须声明在 `body`，不能写在 `:root`**：
+  `var()` 在**声明所在元素**的 computed-value 阶段就替换完，写在 `:root` 的别名会被烤成
+  green 主题常量（旧 `--color-bg` 恒为 `#aeffd5`，导致深色主题的灯箱/创作工具/权限选择器
+  仍是浅薄荷底 —— 2026-11-30 修）。新代码请取令牌，不要再造第 36 个字号值。
 
 ## 通用文件（多页面共用）
 
