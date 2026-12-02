@@ -10,7 +10,7 @@
 | 形态 | 手写 HTML / CSS / 原生 JS；**无框架、无构建、无 npm**；浏览器直接加载 |
 | 托管 | **GitHub Pages**（公开仓库 `GFYGO/gfygo-site`，CNAME = `gwl.net.cn`） |
 | 与后端 | **两个互不嵌套的独立仓库**；接口基址硬编码在 `js/config.js` → `https://back.gwl.net.cn` |
-| 发布面 | 主站 **11 页**（`index` / `login` / `register` / `document` / `u` / `forgot` / `reset` / `404` ＋ ⭐ `privacy` / `terms` / `about`）＋ `user/dashboard.html` ＋ `org/index.html` ＋ `discover/` 11 页 ＋ `model/*` 6 页 ＋ ⭐ `create-tool.html` ＋ ⭐ `creator/index.html`（2026-11-15 创作者工作台）＋ `skill/index.html` = 仓库内 **33 个 HTML**； ⭐ **发布面 27 页** —— `model/` 整目录自前端 `537d3db` 起被 `.github/workflows/static.yml` 的 `--exclude 'model/'` 排除，不再上线（旧口径「`model/test.*` 仍会发布」已失效，见 `file-wiki/09` §2 与 `../report/项目全面审查报告-20261116.md` §0A F1-4） |
+| 发布面 | 主站 **11 页**（`index` / `login` / `register` / `document` / `u` / `forgot` / `reset` / `404` ＋ ⭐ `privacy` / `terms` / `about`）＋ `user/dashboard.html` ＋ `org/index.html` ＋ `discover/` 11 页 ＋ `model/*` 6 页 ＋ ⭐ `create-tool.html` ＋ ⭐ `creator/index.html`（2026-11-15 创作者工作台）＋ ⭐ `user/view.html`（2026-12-02 他人主页查看器）＋ `skill/index.html` = 仓库内 **34 个 HTML**； ⭐ **发布面 28 页** —— `model/` 整目录自前端 `537d3db` 起被 `.github/workflows/static.yml` 的 `--exclude 'model/'` 排除，不再上线（旧口径「`model/test.*` 仍会发布」已失效，见 `file-wiki/09` §2 与 `../report/项目全面审查报告-20261116.md` §0A F1-4） |
 | 加载约定 | 共享层普通 `<script>`（非 ES module）；dashboard 用 ES module 装配；动态页面脚本由**后端下发**（Blob 注入，不在本仓库） |
 | 交付 | push `origin main` → GitHub Actions 自动发 Pages；⚠️ 改前端资源**必须提升 `?v=` 版本号**（2026-10-25 起全站统一批次号，用 `tools/bump-versions.mjs`） |
 
@@ -84,6 +84,7 @@ node tools/test-permission-switch.mjs   # 55 项：权限视角切换
 node tools/test-turnstile-auth.mjs      # 49 项：Turnstile 认证链
 node tools/test-discover-page.mjs       # ⭐ 272 项：发现页（含「加入」真动作、登录门、⭐ 工具广场 发布者/标签/搜索 + 工具详情 44 项）
 node tools/test-user-profile-page.mjs   # 22 项：u.html 公开主页
+node tools/test-user-view-page.mjs      # ⭐ 105 项：user/view.html 他人主页查看器（**真跑**：注册表分栏 / 懒加载 / 匿名不发需登录请求 / 扩展点 / 注入防御 / 被桩吞掉的异常计数为 0）
 node tools/test-pdocs-bulk.mjs          # 59 项：个人文档批量 UI 契约 + P2-8 拆模块（懒加载 / 模块图冒烟）
 node tools/test-dashboard-workspace.mjs # 70 项：工作台瀑布流 / 第三方工具嵌入 / 通知已读 / 超管提醒
 node tools/test-document-folders.mjs    # 21 项：文件夹树展开持久化 + 组根文件夹展示名
@@ -101,22 +102,25 @@ node tools/test-ui-consistency.mjs  # ⭐ 63 项：UI 一致性批次（core.css
 ```
 
 ⚠️ 本机**没有浏览器自动化**（沙箱起不了无头浏览器）——视觉类问题只能人工在浏览器验证；
-`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`），**23 套全绿**。
+`tools/` 的回归都是 DOM-stub / 静态断言（DOM 桩在 `tools/dom-stub.mjs`），**26 套全绿**（2026-12-02）。
+⚠️ 同日发现两条桩侧问题：① `El.dispatchEvent` 把 handler 异常吞成 `console.error`，用它派发事件的套件在**页面脚本崩掉时照样全绿**；② 它文件头那条「本机 Node v24 字符串处理异常」经复测**不存在**。详见 `../UNTRUSTED.md` R1 / R2。
 
+- ⭐ 2026-12-02 新增 `test-js-undefined` 18 项（扫 `site-back/skills/*/site.js`：调用了但没定义 / `el` 未登记 / id 不在 html）与 `test-skill-runtime` 46 项（最小 DOM **真跑**背课文前端；Promise 与延迟回调异常一律算失败）。起因：背课文 `site.js` 里 `current()` 调了 10 次从未定义，用户点开课文即 `ReferenceError`，而 `node --check`、`test_pages_lint`、130 项正则断言全绿 —— 见 `../file-wiki/AGENTS.md` §1.20。
+- ⭐ 2026-12-02 新增 `test-user-view-page` 105 项（`user/view.html`）。同日它按 §4 顶部那条新警告**自己收了 `console.error`**（`El.dispatchEvent` 吞 handler 异常 → 断言全程为 0，否则「点了没反应」可能是绿的）。⚠️ 它顺带钉住两条**桩语义**：dom-stub 的元素**没有 `firstChild`**（清子节点要用 `el.children` + `removeChild`，写 `while (el.firstChild)` 在桩里是**静默失效**的）；且 `textContent` **不递归**（断言容器文案要自己收集后代）。另见该文件 `harness()` 里「每个 harness 重置 `window.UserViewSections`」那条坑。
 - ⭐ 2026-11-30 新增 `test-ui-consistency` 63 项。⚠️ 顺带纠数：此前本文与 `../file-wiki/AGENTS.md` 写的「21 套」**少数了 `test-doc-publish.mjs`**（实际一直是 22 套）；自查 `ls tools/test-*.mjs | wc -l`。
 - ⭐ 写新套件前先读这三条本批实测踩过的坑：① **真跑**页面脚本时要自己接管计时（本套件把 `globalThis.setTimeout` 换成假计时器、跑完还原，否则断言不到停留时长）；② DOM 桩的 `getAttribute` 在缺属性时返回 `undefined`、浏览器返回 `null` → 断言「属性已撤」要用 `hasAttribute`；③ `import()` 被测模块**必须带上 HTML 里的 `?v=`**，否则同一模块在进程里有两份实例、模块级状态被劈开，断言看到的是假现场（本批修 `test-dashboard-home` / `test-permission-switch` 踩的就是这条）。
 - 历史：2026-11-29 新增 `test-skill-recite-text` 117 项，同日 `test-dashboard-workspace` 加「📖 背诵进度」技能卡断言 → 80 项；2026-11-25 新增 `test-login-gate` 48 项，并给 dom-stub 补了 `hasAttribute` / `removeAttribute` / `contains` / `getComputedStyle` / `location` 五个桩缺口；2026-11-20 新增 `test-home-page` 52 项；2026-11-15 第二批新增 `test-avatar-menu` 25 项 / `test-creator-page` 113 项。
 
 ⭐ **缓存版本号统一用脚本维护**（2026-10-25 起）：`node tools/bump-versions.mjs --list` 看现状、
 `--verify` 查漂移、`20261101a --all` 一次全站统一、`<ver> js/modal.js` 只升某个文件。
-当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；⭐ **2026-11-25 Lv0 虚化门批次 `20261125a`**：新增 `js/login-gate.js`（技能广场接入），`--all` 顺带收掉 `u.html` 停在 `20261122a` 造成的 11 处漂移（见 `../report/项目全面审查报告-20261116.md` NEW-2），`--verify` 回到 0 漂移；`user/dashboard.menu.js` 的 `BUILD_VERSION` 同步），不再逐文件各自为政。⭐ **2026-11-29 批次号为 `20261129a`**（技能「背课文」落地：工作台新增「📖 背诵进度」技能卡 → `user/dashboard.workspace.js`；`tools/` 新增 `test-skill-recite-text.mjs` 117 项，`test-dashboard-workspace.mjs` 升到 80 项）；⭐ **2026-11-30 UI / 交互一致性批次 `20261130b`**（`css/core.css` 令牌层 + `css/components.css` 共享反馈件 + `js/toast.js`/`js/utils.js` 反馈契约 + 四个表单页内联校验；434 处引用 / 46 个文件；报告见 `../report/页面UI交互审查-20261130.md`）。 ⭐ **同批次起 ES module 的 `import`/`from` 相对说明符也纳入 `?v=` 体系**（11-16 审查 §0 第 5 条）：裸说明符 = 同一模块两份 URL 身份（双下载 + 双实例，模块级状态各一份），`bump-versions.mjs` 现已扩扫 `.js` 并在 `--all` 时自动补齐、`--verify` 会报 `WARN 模块说明符缺 ?v=`——**新增模块 import 直接写裸路径即可，跑一次 bump 会带上批次号**。
+当前约定：**全站同一批次版本号**（⭐ 2026-11-15 第一、二批为 `20261115a`，第三批升到 `20261115b`：头像模块化 / 创作者四项 / 审核台 / 导入图片 / 图片灯箱；⭐ 同日后继批次 **`20261115c`**：数据导出入口调整——「导出全部数据」移进设置、个人文档工具栏改为「导出文件夹」；⭐ **2026-11-20 首页改版批次 `20261120a`**：Hero + 工具 / 学习 / 文档 / 展示四板块，新增 `css/home.css` 与 `images/home/` 5 张截图，首页不再加载 `feature-grid.css`（410 处引用 / 33 个 HTML，`--verify` 0 漂移）；⭐ **2026-11-25 Lv0 虚化门批次 `20261125a`**：新增 `js/login-gate.js`（技能广场接入），`--all` 顺带收掉 `u.html` 停在 `20261122a` 造成的 11 处漂移（见 `../report/项目全面审查报告-20261116.md` NEW-2），`--verify` 回到 0 漂移；`user/dashboard.menu.js` 的 `BUILD_VERSION` 同步），不再逐文件各自为政。⭐ **2026-11-29 批次号为 `20261129a`**（技能「背课文」落地：工作台新增「📖 背诵进度」技能卡 → `user/dashboard.workspace.js`；`tools/` 新增 `test-skill-recite-text.mjs` 117 项，`test-dashboard-workspace.mjs` 升到 80 项）；⭐ **2026-11-30 UI / 交互一致性批次 `20261130b`**（`css/core.css` 令牌层 + `css/components.css` 共享反馈件 + `js/toast.js`/`js/utils.js` 反馈契约 + 四个表单页内联校验；434 处引用 / 46 个文件；报告见 `../report/页面UI交互审查-20261130.md`）；⭐ **2026-12-02 新增 `user/view.html` + `js/user-view.js`（他人主页查看器）沿用 `20261130b`**——只加文件、没动任何共享资源，`--verify` 仍 0 漂移，HTML 计数 33 → 34 / 发布面 27 → 28。 ⭐ **同批次起 ES module 的 `import`/`from` 相对说明符也纳入 `?v=` 体系**（11-16 审查 §0 第 5 条）：裸说明符 = 同一模块两份 URL 身份（双下载 + 双实例，模块级状态各一份），`bump-versions.mjs` 现已扩扫 `.js` 并在 `--all` 时自动补齐、`--verify` 会报 `WARN 模块说明符缺 ?v=`——**新增模块 import 直接写裸路径即可，跑一次 bump 会带上批次号**。
 
 ## 5. 目录速览（细节按需查 `file-wiki` 对应篇）
 
 | 目录 | 一句话 | 导航篇 |
 |---|---|---|
-| 根 `*.html` + `js/` + ⭐ `images/home/` | 主站 11 页（含隐私政策 / 服务条款 / 关于我们）+ 21 个共享/页面脚本 + 首页 5 张真实截图（config / sanitize / theme / toast / modal / ⭐ login-gate / utils / turnstile-widget / avatar-menu / image-lightbox / index / login / register / forgot / reset / document / user-profile / create-tool / discover / discover-own-site / discover-tool） | `11`、`10` |
-| `user/` | 仪表盘：`dashboard.html` + **15 个** `user/*.js`（14 个 `dashboard.*`，其中 `pdocs.editor` / `pdocs.bulk` 由 `dashboard.pdocs.js` 按视图动态 import + `permission-picker.js`）+ 6 个 CSS | `12` |
+| 根 `*.html` + `js/` + ⭐ `images/home/` | 主站 11 页（含隐私政策 / 服务条款 / 关于我们）+ 22 个共享/页面脚本（⭐ 2026-12-02 新增 `user-view.js`） + 首页 5 张真实截图（config / sanitize / theme / toast / modal / ⭐ login-gate / utils / turnstile-widget / avatar-menu / image-lightbox / index / login / register / forgot / reset / document / user-profile / create-tool / discover / discover-own-site / discover-tool） | `11`、`10` |
+| `user/` | ⭐ `view.html`（2026-12-02「他人主页查看器」，**普通 `<script>` 页**：分栏内容全部由 `js/user-view.js` 的 `window.UserViewSections` 注册表生成，加一块内容不改本页）＋ 仪表盘：`dashboard.html` + **15 个** `user/*.js`（14 个 `dashboard.*`，其中 `pdocs.editor` / `pdocs.bulk` 由 `dashboard.pdocs.js` 按视图动态 import + `permission-picker.js`）+ 6 个 CSS | `12` |
 | `org/` | 组织页：`index.html` / `org.css` / `org.js`（侧栏「我加入的组」标题旁有 ⭐ **「＋ 加入」** 卡片：public 自助加入 / 邀请码 / 单次链接 / 我的申请 / 我收到的邀请） | `13` ＋ `site-back/memory/05-permission.md` §5.6 |
 | `discover/` | 发现页 11 个普通静态页（2026-10-02 新增） | `11` §7 |
 | `css/` | 13 个 `css/*.css`（含 `legal.css` / `image-lightbox.css` / ⭐ `home.css`）+ `README.md`（加载关系权威；全站 CSS 共 20 个，2026-11-15 新增 `creator/creator.css` 与 `image-lightbox.css`，2026-11-20 新增首页 `css/home.css`） | `14` |

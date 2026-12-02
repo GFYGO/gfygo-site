@@ -70,6 +70,7 @@ user/dashboard.html   → css/core.css + css/styles.css + css/components.css + c
                         + EasyMDE 样式（CDN：https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.css）
   ⭐ 2026-10-25 起**不再静态加载**：改为首次进入个人文档编辑器时由 `dashboard.pdocs.js::ensureEasyMDELoaded()` 注入（P2-8）
 org/index.html        → css/core.css + css/styles.css + css/components.css + org/org.css
+user/view.html        → css/core.css + css/styles.css + css/components.css   （⭐ 2026-12-02 新增「他人主页查看器」；专属样式写在页内 <style>，同 u.html，**不新增 CSS 文件**）
 model/index.html      → css/core.css + css/styles.css + css/components.css
 model/test.html       → css/core.css + css/styles.css + css/components.css
 model/template.html   → css/core.css + css/styles.css + css/components.css
@@ -78,7 +79,7 @@ model/debug.html      → 无外部 CSS 依赖，样式全部内联在 <style> �
 
 要点：
 
-- `gfygo-site` 下共 **25 个 HTML**（主站 8 + `user/` 1 + `org/` 1 + `model/` 4 + `discover/` 11），其中 **24 个**都加载 `css/components.css`（唯一例外是 `model/debug.html`），不要漏列。
+- `gfygo-site` 下共 **25 个 HTML**（主站 8 + `user/` 1 + `org/` 1 + `model/` 4 + `discover/` 11），其中 **24 个**都加载 `css/components.css`（唯一例外是 `model/debug.html`），不要漏列。⭐ 2026-12-02 新增 `user/view.html` 后：仓库内 **34 个 HTML**、加载 `components.css` 的 **33 个**（上面「25 / 24」是 2026-10-18 复核时的旧口径，未逐条重写，计数以 grep 为准）。
 - `404.html` / `org/index.html` / `u.html` / `forgot.html` / `reset.html` / 11 个 `discover/` 页均已补进本表（`u.html` 只加载 `core + styles + components`，不额外引入页面 CSS）。
 - `user/dashboard.html` 的静态 `<link>` 里**没有** `dashboard-perms.css` / `permission-picker.css`（见下节）。
 - `user/dashboard-workspace.css` 不出现在任何一行——它没有任何加载者。
